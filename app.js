@@ -1709,16 +1709,16 @@ function zipStore(files){
 function fnv(str){ let h=0x811c9dc5; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,0x01000193); } return (h>>>0).toString(16); }
 const etapaConfirmada=id=>{ const rs=S.races.filter(r=>r.stage===id); return rs.length>0&&rs.every(r=>r.status==='confirmada'); };
 function pdfJobs(){
-  const keep={route:V.route,stage:V.stage,cls:V.cls,cat:V.cat,hseason:V.hseason,hcls:V.hcls,hcat:V.hcat,pdf:V.pdf,dl:CAP.downloads}, jobs=[];
+  const keep={route:V.route,stage:V.stage,cls:V.cls,cat:V.cat,hseason:V.hseason,hcls:V.hcls,hcat:V.hcat,pdf:V.pdf,etab:V.etab,etabStage:V.etabStage,etabPedido:V.etabPedido,dl:CAP.downloads}, jobs=[];
   const grab=fn=>{ V.pdf=null; const html=fn(); const tb=V.pdf&&htmlTable(html); if(tb&&V.pdf) jobs.push({M:V.pdf,data:tableData(tb)}); };
   CAP.downloads=CAP.downloads||{};
   try{
     // PDFs só de etapas confirmadas (todas as regatas «Confirmada»); com regatas provisórias não se gera nada
     for(const st of S.stages) if(etapaConfirmada(st.id)) for(const c of clsJuntas(st)) if(regatasDe(c.id,st.id).length)
-      for(const k of ['',...catsFrota(c.id,st)]){ V.stage=st.id; V.cls=c.id; V.cat=k; grab(viewEtapas); }
+      for(const k of ['',...catsFrota(c.id,st)]){ V.stage=st.id; V.cls=c.id; V.cat=k; V.etab='class'; V.etabStage=st.id; grab(viewEtapas); }   // a tabela só existe no separador «Classificações»
     V.cat='';
     V.hcat=''; (S.history||[]).forEach((H,hi)=>{ V.hseason=hi; [...H.classes,...(H.orc||[])].forEach(x=>{ V.hcls=x.id; grab(viewHistorico); }); });
-  } finally { CAP.downloads=keep.dl; Object.assign(V,{route:keep.route,stage:keep.stage,cls:keep.cls,cat:keep.cat,hseason:keep.hseason,hcls:keep.hcls,hcat:keep.hcat,pdf:keep.pdf}); }
+  } finally { CAP.downloads=keep.dl; Object.assign(V,{route:keep.route,stage:keep.stage,cls:keep.cls,cat:keep.cat,hseason:keep.hseason,hcls:keep.hcls,hcat:keep.hcat,pdf:keep.pdf,etab:keep.etab,etabStage:keep.etabStage,etabPedido:keep.etabPedido}); }
   jobs.forEach(j=>j.sig=fnv(JSON.stringify([j.M.title,j.M.sub,j.data.head,j.data.body])));
   return jobs;
 }
@@ -3409,7 +3409,7 @@ async function saveUsers(){
     const livre=!A.afwp&&!A.clube&&A.treinador&&!!u.livre&&!u.clube&&!tc.length;
     if(!A.afwp&&!A.clube&&A.treinador&&!tc.length&&!livre){ V.msg=['err','Escolha as classes que "'+k+'" treina.']; return render(); }
     const t=A.afwp?'afwp':A.clube?'clube':A.treinador?'treinador':'juiz', o={senha:u.senha,nome:u.nome||k,tipo:t,clube:t==='afwp'?'AFWP':t==='juiz'?'JURI':(u.clube&&u.clube!=='AFWP'&&u.clube!=='JURI'?u.clube:livre?'':clube1())}; if(livre) o.livre=true;
-    o.email=String(u.email||'').trim().toLowerCase(); if(o.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)){ V.msg=['err','O e-mail de "'+k+'" não é válido.']; return render(); }
+    o.email=String(u.email||'').trim().toLowerCase().replace(/^mailto:\s*/,''); if(o.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)){ V.msg=['err','O e-mail de "'+k+'" não é válido.']; return render(); }
     if(!('_s0' in u)&&!o.email){ V.msg=['err','Indique o e-mail de "'+k+'": é obrigatório nas contas novas (serve para recuperar a palavra-passe).']; return render(); }
     if('_s0' in u){ o._s0=u._s0; o._e0=u._e0; o._k0=u._k0; }
     o.ld=t==='clube'?'':String(u.ld||'').trim(); const ldk=ldN(o.ld);
@@ -3419,7 +3419,7 @@ async function saveUsers(){
   V.msg=['warn','A gravar utilizadores…']; render();
   try{ const r=JSON.parse(await gasCall('gravarUtilizadores',map,CAP.code||'',USERS_V));
     V.msg=r.ok?['ok','Utilizadores gravados.']:['err',r.code==='mudou'?'A lista de utilizadores foi alterada entretanto (por exemplo, um treinador ou oficial validado). Nada foi gravado: carregue em «Recarregar» e repita as alterações.':r.code==='lockout'?'Tem de ficar pelo menos um utilizador AFWP (e o seu).':r.code==='ldrepetida'?`A L.D. ${r.ld} está repetida: cada pessoa tem um só utilizador.`:r.code==='ldconta'?`A L.D. ${r.ld} já tem conta de atleta: apague-a primeiro na aba Atletas.`:r.code==='senhanova'?`«${r.user}» é uma conta nova e não tem palavra-passe. Nada foi gravado: recarregue a página e repita.`:r.code==='emailnovo'?`Indique o e-mail de «${r.user}»: é obrigatório nas contas novas.`:r.code==='email'?`O e-mail de «${r.user}» não é válido.`:r.code==='emailclube'?`O e-mail da conta de clube «${r.user}» também está numa conta pessoal (atleta, treinador ou oficial). As contas de clube têm de ter um e-mail só delas.`:r.code==='ldclube'?`«${r.user}» tem licença desportiva (é atleta): não pode passar a conta de clube, perdia a licença.`:'Não foi possível gravar ('+r.code+').'];
-    if(r.ok){ USERS=null; } }
+    if(r.ok){ USERS=null; DIRTY=false; } }
   catch(e){ V.msg=['err','Não foi possível gravar: '+String(e&&e.message||e)]; }
   render(); }
 /* ---------- eventos ---------- */
