@@ -4398,7 +4398,7 @@ document.addEventListener('change',async ev=>{ const t=ev.target; if(!t.dataset)
 document.addEventListener('input',ev=>{ const t=ev.target; if(t.dataset&&t.dataset.patnovo){ PAT.novo=Object.assign(PAT.novo||{},{[t.dataset.patnovo]:t.value}); } });
 
 /* ---- mapa do campo de regatas (Anexo A) feito na página: OpenStreetMap + circunferência ---- */
-const IRM_C=[[/lagos/i,37.095,-8.650],[/monsaraz/i,38.433,-7.351],[/funchal|madeira/i,32.640,-16.910]];
+const IRM_C=[[/lagos/i,37.095,-8.650],[/monsaraz/i,38.433,-7.351],[/porto\s*santo/i,33.045,-16.335],[/set[uú]bal/i,38.500,-8.910],[/funchal|madeira/i,32.640,-16.910]];
 const IRM_N=1200, IRM_K=1.5, IRM_MN=1852, IRM_R=0.8*IRM_MN; /* raios em metros por dentro, em milhas náuticas no ecrã */
 /* raios que o cursor percorre: de 0,05 em 0,05 até 0,3 MN e depois de 0,1 em 0,1 até 2 MN */
 const IRM_RAIOS=[.1,.15,.2,.25,.3,.4,.5,.6,.7,.8,.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2];
