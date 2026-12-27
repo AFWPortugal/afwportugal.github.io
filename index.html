@@ -44,6 +44,7 @@ nav a[aria-current=page]{background:rgba(255,255,255,.16);box-shadow:inset 0 -3p
 nav a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
 .hero{background:var(--sea);color:#fff}
 .hero p{max-width:62ch;margin:6px 0 0;opacity:.92}
+[data-cxoutro][hidden]{display:none}
 .inimapa{display:grid;gap:22px;margin-top:18px}.inimapa h2{margin:0}.inimapa .stages{margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}.inimapa .stage{color:var(--ink)}
 .mapa{border-radius:14px;overflow:hidden;width:100%;max-width:560px;margin:0 auto;aspect-ratio:400/628;background:#0c4152}.mapa svg{display:block;width:100%;height:auto}
 .pin{cursor:pointer;outline:none}.pin:hover .ring,.pin:focus-visible .ring{stroke:#f4c20d;stroke-width:3.5}
@@ -180,7 +181,7 @@ window.GAS = { modo: 'publico', api: 'https://script.google.com/macros/s/AKfycbw
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261227v';
+  var VERSAO = '20261227w';
   var appUrl = 'app.js?v=' + VERSAO;
   window.APP_NOME = 'Windsurf Nacional'; window.APP_VERSAO = VERSAO;
   var am = document.createElement('script'); am.src = 'app-movel.js?v=' + VERSAO; am.async = false; document.head.appendChild(am);   /* app instalável */
