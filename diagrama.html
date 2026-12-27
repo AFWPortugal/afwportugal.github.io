@@ -71,9 +71,9 @@ const nor=a=>((a+180)%360+360)%360-180;
 /* ---- situações: posições em comprimentos de barco; h = rumo (0 = para cima, vento de cima) ---- */
 const B=(...p)=>p.map(([x,y,h])=>({x:x*L,y:y*L,h}));
 const MOD=[
- ['Bombordo e estibordo',()=>({b:[B([-3,3,45],[-1.6,1.6,45],[-.45,.45,45]),B([3,3.2,-45],[1.7,1.9,-45],[.55,.75,-45])],o:[]})],
- ['Boia de barlavento',()=>({b:[B([3.6,2.2,-45],[2.3,.9,-45],[1,-.4,-50]),B([3.3,3.9,-45],[2,2.6,-45],[.7,1.3,-45])],o:[{t:'boia',x:0,y:-1*L,z:1}]})],
- ['Boia de sotavento',()=>({b:[B([-1.9,-4,175],[-1.4,-2.4,170],[-.9,-.9,160]),B([-.6,-4.4,172],[-.3,-2.9,170],[.1,-1.4,165])],o:[{t:'boia',x:.6*L,y:.6*L,z:1}]})],
+ ['Bombordo e estibordo',()=>({b:[B([3,3.2,-45],[1.7,1.9,-45],[.55,.75,-45]),B([-3,3,45],[-1.6,1.6,45],[-.45,.45,45])],o:[]})],
+ ['Boia de barlavento',()=>({b:[B([3.6,2.2,-45],[2.3,.9,-45],[1,-.4,-50]),B([3.3,3.9,-45],[2,2.6,-45],[.7,1.3,-45])],o:[{t:'boia',x:0,y:-1*L}]})],
+ ['Boia de sotavento',()=>({b:[B([-1.9,-4,175],[-1.4,-2.4,170],[-.9,-.9,160]),B([-.6,-4.4,172],[-.3,-2.9,170],[.1,-1.4,165])],o:[{t:'boia',x:.6*L,y:.6*L}]})],
  ['Largada',()=>({b:[B([-1.2,2.8,45],[-.2,1.7,45],[.7,.7,45]),B([.2,3.4,30],[1,2.2,20],[1.5,1.1,15])],o:[{t:'linha',x:-4*L,y:0,x2:4*L,y2:0}]})],
  ['Mesma amura',()=>({b:[B([-1.5,2.6,45],[-.2,1.2,45],[1.2,-.1,48]),B([-.2,3.2,45],[1,1.9,42],[1.9,.8,35])],o:[]})],
  ['Folha vazia',()=>({b:[B([-1.5,1,45]),B([1.5,1,-45])],o:[]})]];
@@ -102,7 +102,7 @@ function barco(b,i,act,sel){const p=b.p[i],w=vento(p),cor=CORES[b.k],bo=Math.max
  const d='M'+CASCO.map(q=>q.map(v=>(v*L).toFixed(1)).join(' ')).join('L')+'Z', nt=roda(0,.35*L,p.h);
  return `<g data-b="${b.k}" data-i="${i}" style="cursor:grab" opacity="${act?1:.55}"><g transform="translate(${p.x} ${p.y})"><g transform="rotate(${p.h})"><path d="${d}" fill="none" stroke="transparent" stroke-width="${L*.55}"/>${sel?`<path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>`:''}<path d="${d}" fill="${cor}" stroke="#08202e" stroke-width="1.2" stroke-linejoin="round"/><path d="M${m}Q${c} ${f}" fill="none" stroke="#08202e" stroke-width="5.2" stroke-linecap="round"/><path d="M${m}Q${c} ${f}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></g>${T(nt[0],nt[1],i+1,L*.25,'#fff')}</g></g>`}
 function cena(o={}){const n=passo; let s='';
- E.o.forEach((q,k)=>{const sl=S&&S.o===k&&!o.limpo; if(q.t==='boia'){ if(q.z)s+=`<circle cx="${q.x}" cy="${q.y}" r="${3.19*L}" fill="#fff" fill-opacity=".28" stroke="#00713a" stroke-width="1.4" stroke-dasharray="6 5"/>`+(o.mini?'':T(q.x,q.y+3.19*L+10,'zona: 3 comprimentos',9.5,'#00713a'));
+ E.o.forEach((q,k)=>{const sl=S&&S.o===k&&!o.limpo; if(q.t==='boia'){
    s+=`<g data-o="${k}" style="cursor:grab"><circle cx="${q.x}" cy="${q.y}" r="${L*.6}" fill="transparent"/>${sl?`<circle cx="${q.x}" cy="${q.y}" r="${L*.27}" fill="#fff"/>`:''}<circle cx="${q.x}" cy="${q.y}" r="${L*.19}" fill="#ff7a1a" stroke="#08202e" stroke-width="1.4"/></g>`}
   else s+=`<path d="M${q.x} ${q.y}L${q.x2} ${q.y2}" stroke="${sl?'#fff':'#08202e'}" stroke-width="${sl?4:2}" stroke-dasharray="9 6"/>`+[['x','y',0],['x2','y2',1]].map(([a,b,e])=>`<g data-o="${k}" data-e="${e}" style="cursor:grab"><circle cx="${q[a]}" cy="${q[b]}" r="${L*.6}" fill="transparent"/><rect x="${q[a]-7}" y="${q[b]-7}" width="14" height="14" rx="${e?7:2}" fill="${e?'#08202e':'#ff7a1a'}" stroke="#fff" stroke-width="1.5"/></g>`).join('')});
  E.b.forEach(b=>{if(b.p.length>1)s+=`<polyline points="${b.p.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${CORES[b.k]}" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/>`});
@@ -130,13 +130,13 @@ function tudo(){pinta();const N=Math.max(...E.b.map(b=>b.p.length));
  const b=S&&S.b!=null&&E.b.find(b=>b.k===S.b),o=S&&S.o!=null&&E.o[S.o];
  $('est').textContent=b&&b.p[passo]?estado(b):'';
  $('sel').innerHTML=b&&b.p[passo]?`<b style="background:${CORES[b.k]}">${LET[b.k]}</b><button class="g" data-g="-10" aria-label="Rodar para a esquerda">↺</button><button class="g" data-g="10" aria-label="Rodar para a direita">↻</button><input id="nv" inputmode="${PAI&&PAI.letras?'text':'numeric'}" maxlength="12" aria-label="Número de vela" value="${esc(b.n)}" placeholder="N.º de vela">${E.b.length>1?'<button data-del class="tira" aria-label="Tirar barco">Tirar</button>':''}`
-  :o?(o.t==='boia'?`<p style="flex:1"><strong>Boia</strong> escolhida</p><button data-z class="${o.z?'on':''}" aria-pressed="${!!o.z}">Zona</button>`:'<p style="flex:1"><strong>Linha</strong> escolhida</p>')+`<button data-del class="tira">Tirar ${o.t==='boia'?'esta boia':'esta linha'}</button>`
+  :o?(o.t==='boia'?`<p style="flex:1"><strong>Boia</strong> escolhida</p>`:'<p style="flex:1"><strong>Linha</strong> escolhida</p>')+`<button data-del class="tira">Tirar ${o.t==='boia'?'esta boia':'esta linha'}</button>`
   :'<p>Toque num barco, boia ou linha para mexer ou tirar. Com dois dedos move o mapa.</p>';
  $('undo').disabled=!hist.length;$('dist').className=mostra?'on':'';$('dist').setAttribute('aria-pressed',mostra);$('corr').className=E.c==null?'':'on';$('corr').setAttribute('aria-pressed',E.c!=null);texto();
  guardaLocal()}
 const estado=b=>{const p=b.p[passo],t=amura(p)+rumo(p);return t[0].toUpperCase()+t.slice(1)+'.'};
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-function frases(){const N=Math.max(...E.b.map(b=>b.p.length));return Array.from({length:N},(_,i)=>{const F=E.b.filter(b=>b.p[i]).map(b=>`${nome(b)} ${amura(b.p[i])}${rumo(b.p[i])}`),M=medidas(i).map(m=>{const c=v=>n1(v)+(Math.round(v*10)<=10?' comprimento':' comprimentos');return m.t==='bb'?(m.d<.05?`contacto entre ${nome(m.x)} e ${nome(m.y)}`:`${c(m.d)} entre ${nome(m.x)} e ${nome(m.y)}`):`${nome(m.x)} a ${c(m.d)} da boia${E.o[m.k].z&&m.d<=3?' (dentro da zona)':''}`});return cap(F.join('; '))+'.'+(M.length?' '+cap(M.join('; '))+'.':'')})}
+function frases(){const N=Math.max(...E.b.map(b=>b.p.length));return Array.from({length:N},(_,i)=>{const F=E.b.filter(b=>b.p[i]).map(b=>`${nome(b)} ${amura(b.p[i])}${rumo(b.p[i])}`),M=medidas(i).map(m=>{const c=v=>n1(v)+(Math.round(v*10)<=10?' comprimento':' comprimentos');return m.t==='bb'?(m.d<.05?`contacto entre ${nome(m.x)} e ${nome(m.y)}`:`${c(m.d)} entre ${nome(m.x)} e ${nome(m.y)}`):`${nome(m.x)} a ${c(m.d)} da boia`});return cap(F.join('; '))+'.'+(M.length?' '+cap(M.join('; '))+'.':'')})}
 const resumo=()=>frases().map((f,i)=>`Passo ${i+1}: ${f}`).join('\n');
 function texto(){$('desc').innerHTML=frases().map(f=>`<li>${esc(f)}</li>`).join('')}
 /* ---- toque: uma camada fixa recebe os dedos e procura o objeto mais próximo ---- */
@@ -178,16 +178,16 @@ tq.addEventListener('pointerup',larga);tq.addEventListener('pointercancel',larga
 tq.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9)},{passive:false});
 tq.addEventListener('keydown',e=>{const b=S&&S.b!=null&&E.b.find(b=>b.k===S.b),q=b?b.p[passo]:S&&S.o!=null?E.o[S.o]:null,d={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[e.key];if(!q||!d)return;e.preventDefault();guarda();q.x+=d[0];q.y+=d[1];if(q.x2!=null){q.x2+=d[0];q.y2+=d[1]}tudo()});
 const zoom=k=>{V.w=Math.max(5,Math.min(30,V.w*k));tudo()};
-function caixaDe(cheia){const X=[],Y=[];E.b.forEach(b=>b.p.forEach(p=>{X.push(p.x-L,p.x+L);Y.push(p.y-L,p.y+L)}));E.o.forEach(o=>{const r=o.z?(cheia?3.5:1)*L:L*.5;X.push(o.x-r,o.x+r);Y.push(o.y-r,o.y+r);if(o.x2!=null){X.push(o.x2+L*.5,o.x2-L*.5);Y.push(o.y2)}});return[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]}
+function caixaDe(cheia){const X=[],Y=[];E.b.forEach(b=>b.p.forEach(p=>{X.push(p.x-L,p.x+L);Y.push(p.y-L,p.y+L)}));E.o.forEach(o=>{const r=(o.t==='boia'?1:.5)*L;X.push(o.x-r,o.x+r);Y.push(o.y-r,o.y+r);if(o.x2!=null){X.push(o.x2+L*.5,o.x2-L*.5);Y.push(o.y2)}});return[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]}
 function enquadra(cheia){const [a,b,c,d]=caixaDe(cheia||$('caixa').clientWidth>=600),cw=Math.max(1,$('caixa').clientWidth),ch=$('caixa').clientHeight,mr=64,ml=cw<600?8:100,mt=cw<600?(cheia?96:78):20,k=Math.max((c-a)/(cw-mr-ml),(d-b)/(ch-mt-8),7*L/cw);V.w=Math.min(30,k*cw/L);const kk=V.w*L/cw;V.x=(a+c)/2+(mr-ml)/2*kk;V.y=(b+d)/2-(mt-8)/2*kk}
 /* ---- botões ---- */
 $('zm').onclick=()=>zoom(.8);$('zn').onclick=()=>zoom(1.25);$('zf').onclick=()=>{enquadra();tudo()};
 $('undo').onclick=()=>{E=JSON.parse(hist.pop());const N=Math.max(...E.b.map(b=>b.p.length));passo=Math.min(passo,N-1);S=null;tudo()};
 $('dist').onclick=()=>{mostra=!mostra;tudo()};$('corr').onclick=()=>{guarda();E.c=E.c==null?-90:null;tudo()};
 $('passos').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.p)passo=+t.dataset.p;else{guarda();if('mais'in t.dataset){const N=Math.max(...E.b.map(b=>b.p.length));E.b.forEach(b=>{while(b.p.length<=N){const u=b.p[b.p.length-1],q=roda(0,-1.5*L,u.h);b.p.push({x:u.x+q[0],y:u.y+q[1],h:u.h})}});passo=N;enquadra()}else{E.b.forEach(b=>{if(b.p.length>1)b.p.pop()});passo=Math.min(passo,Math.max(...E.b.map(b=>b.p.length))-1)}}if(S&&S.b==null&&S.o==null)S=null;tudo()};
-$('sel').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;guarda();const b=S.b!=null&&E.b.find(b=>b.k===S.b);if(t.dataset.g)b.p[passo].h=nor(b.p[passo].h+ +t.dataset.g);else if('z'in t.dataset)E.o[S.o].z=E.o[S.o].z?0:1;else{if(b)E.b=E.b.filter(x=>x!==b);else E.o.splice(S.o,1);S=null}tudo()});
+$('sel').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;guarda();const b=S.b!=null&&E.b.find(b=>b.k===S.b);if(t.dataset.g)b.p[passo].h=nor(b.p[passo].h+ +t.dataset.g);else{if(b)E.b=E.b.filter(x=>x!==b);else E.o.splice(S.o,1);S=null}tudo()});
 $('sel').addEventListener('input',e=>{if(e.target.id!=='nv')return;E.b.find(b=>b.k===S.b).n=e.target.value.replace(/[^\w -]/g,'').slice(0,12);pinta();texto();guardaLocal()});
-document.querySelectorAll('[data-add]').forEach(t=>t.onclick=()=>{const k=t.dataset.add;if(k==='barco'){const u=[0,1,2,3].find(i=>!E.b.some(b=>b.k===i));if(u==null)return;guarda();const N=Math.max(...E.b.map(b=>b.p.length));E.b.push({k:u,n:velaDe(u),p:Array.from({length:N},(_,i)=>({x:V.x+(1.5-i*.9+u*.4)*L,y:V.y+(2.4-i*1.2)*L,h:-45}))});E.b.sort((a,b)=>a.k-b.k);S={b:u}}else{guarda();E.o.push(k==='boia'?{t:'boia',x:V.x,y:V.y-L,z:1}:{t:'linha',x:V.x-3*L,y:V.y,x2:V.x+3*L,y2:V.y});S={o:E.o.length-1}}tudo()});
+document.querySelectorAll('[data-add]').forEach(t=>t.onclick=()=>{const k=t.dataset.add;if(k==='barco'){const u=[0,1,2,3].find(i=>!E.b.some(b=>b.k===i));if(u==null)return;guarda();const N=Math.max(...E.b.map(b=>b.p.length));E.b.push({k:u,n:velaDe(u),p:Array.from({length:N},(_,i)=>({x:V.x+(1.5-i*.9+u*.4)*L,y:V.y+(2.4-i*1.2)*L,h:-45}))});E.b.sort((a,b)=>a.k-b.k);S={b:u}}else{guarda();E.o.push(k==='boia'?{t:'boia',x:V.x,y:V.y-L}:{t:'linha',x:V.x-3*L,y:V.y,x2:V.x+3*L,y2:V.y});S={o:E.o.length-1}}tudo()});
 $('copia').onclick=async()=>{const t=resumo();try{await navigator.clipboard.writeText(t);$('copia').textContent='Copiado'}catch(e){$('copia').textContent='Não foi possível copiar'}setTimeout(()=>$('copia').textContent='Copiar texto',1800)};
 $('ver').onclick=()=>{const g={...V};enquadra(true);const c=$('caixa'),w=V.w*L,h=w*c.clientHeight/c.clientWidth,W=Math.round(Math.min(1400,1600*w/h)),H=Math.round(W*h/w),x=V.x-w/2,y=V.y-h/2;
  const s=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${x} ${y} ${w} ${h}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#bfe2ec"/>${cena({limpo:1})}${rosas(w,h)}</svg>`;V=g;
