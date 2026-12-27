@@ -105,7 +105,7 @@ function classesDe(st){ if(typeof st==='string') st=stage(st); if(st&&st.prova) 
 const TIPO_CLS={NI:'Nacional e Ibérico',N:'Nacional',I:'Ibérico',O:'Open',C:'Classe convidada'};
 const tipoClsTxt=k=>k==='C'?'Classe convidada':k==='O'?'Open':'Campeonato '+TIPO_CLS[k];
 const listaE = L => L.length>1?L.slice(0,-1).join(', ')+' e '+L[L.length-1]:L.join('');
-function clsEtapaTxt(st){ if(!st||!st.clsT||st.prova) return []; const L=classesDe(st);
+function clsEtapaTxt(st){ if(st&&st.prova){ const n=classesDe(st).map(c=>c.name); return n.length?[[n.length>1?'Classes':'Classe',listaE(n)]]:[]; } if(!st||!st.clsT) return []; const L=classesDe(st);
   return ['NI','N','I','O','C'].map(k=>{ const n=L.filter(c=>st.clsT[c.id]===k).map(c=>c.name); return n.length?[k==='C'?(n.length>1?'Convidadas':'Convidada'):TIPO_CLS[k],listaE(n)]:null; }).filter(Boolean); }
 /* Proposta para as etapas ainda sem classes escolhidas: cartaz do Calendário Nacional 2027. */
 const CALENDARIO_27=[[/monsaraz/,{fin:'NI',windsurfer:'I',raceboard:'I',foil:'C',iqfoil:'C',divisao:'C',techno:'C'}],[/lagos/,{foil:'NI',iqfoil:'C',wing:'C'}],[/setubal/,{windsurfer:'O'}],[/funchal|madeira/,{raceboard:'N',windsurfer:'N',techno:'N',divisao:'N'}]];
@@ -1536,12 +1536,12 @@ document.addEventListener('input', ev=>{ const t=ev.target;
   if(t.dataset&&t.dataset.ped){ const id=t.dataset.ped; (JURI.edit[id]=JURI.edit[id]||{})[t.dataset.f]=t.value; rascAgendar(id); } });
 function cartaoEtapa(s){ const ct=cartazBt(s); return `<div class="stagecx${ct?' tem':''}">${ct}<a class="stage" href="#etapas" data-gostage="${s.id}"><b>${pontua(s)?nEtapa(s)+'. ':''}${esc(s.name)}</b>
    <div class="meta">${esc(orgTxt(s)||'Clube a definir')}</div><div class="meta">${esc(s.dates||'Datas a definir')}</div>${(L=>L.length?`<div class="clsl">${L.map(([t,n])=>`<div><span>${t}:</span> ${esc(n)}</div>`).join('')}</div>`:'')(clsEtapaTxt(s))}
-   <div class="row" style="margin-top:6px"><span class="badge ${stageStatus(s)}">${esc(stageStatusTxt(s))}</span>${s.prova?'<span class="badge b-par">Outra prova</span>':''}</div><span class="go">${S.races.some(r=>r.stage===s.id)?'Ver classificações →':'Ver etapa →'}</span></a></div>`; }
+   <div class="row" style="margin-top:6px"><span class="badge ${stageStatus(s)}">${esc(stageStatusTxt(s))}</span>${s.prova?'<span class="badge b-par">Outra prova</span>':''}</div><span class="go">${S.races.some(r=>r.stage===s.id)?'Ver classificações →':s.prova?'Ver prova →':'Ver etapa →'}</span></a></div>`; }
 function viewInicio(){
   return `<section class="hero band"><div class="wrap"><h1>${NOME_CAMP} ${esc(S.season)}</h1>
    <p>Classificações publicadas no fim de cada regata, primeiro como provisórias e confirmadas no fim do dia.</p>
    <div class="inimapa"><div class="mapa" id="mapa"></div><div><h2>Calendário</h2><div class="stages">${S.stages.filter(s=>!s.prova).map(cartaoEtapa).join('')}</div></div></div></div></section>${noticeBand()}
-  ${S.stages.some(s=>s.prova)?`<section class="band"><div class="wrap">`:''}${S.stages.some(s=>s.prova)?`<h2 style="margin:0">Outras provas</h2><div class="stages" style="margin-top:10px">${S.stages.filter(s=>s.prova).map(cartaoEtapa).join('')}</div></div></section>`:''}`;
+  ${S.stages.some(s=>s.prova)?`<section class="band"><div class="wrap">`:''}${S.stages.some(s=>s.prova)?`<h2 style="margin:0">Outras provas</h2><div class="stages outras" style="margin-top:10px">${S.stages.filter(s=>s.prova).map(cartaoEtapa).join('')}</div></div></section>`:''}`;
 }
 function descTxt(list,un='regatas'){ const f=list.findIndex(x=>x>0); if(f<0) return 'sem descartes';
   return `1 descarte a partir de ${f+1} ${un}`; }
