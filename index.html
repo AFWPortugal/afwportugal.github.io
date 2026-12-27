@@ -55,6 +55,7 @@ nav a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visibl
 .stage .go{display:block;margin-top:8px;font-weight:600;font-size:14px;color:var(--sea2)}
 .stage b{font-family:"Barlow Semi Condensed",sans-serif;font-size:19px;display:block}
 .stage .meta{color:var(--mute);font-size:14px}
+.hprovas{display:grid;gap:8px;margin:14px 0 0;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}.hprova{text-align:left;font-size:17px;font-weight:700;padding:14px 16px;border-radius:12px;min-height:54px}.hprova[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}.hdentro{margin-top:18px}
 .stages.outras{grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
 .stagecx{position:relative;display:grid}.stagecx.tem>.stage{padding-right:172px;min-height:226px;box-sizing:border-box}
 .cartaz{position:absolute;z-index:1;right:12px;top:12px;width:142px;padding:0;border:0;background:none;box-shadow:none;cursor:zoom-in;line-height:0;min-height:0;text-align:right}
@@ -178,7 +179,7 @@ window.GAS = { modo: 'publico', api: 'https://script.google.com/macros/s/AKfycbw
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261227q';
+  var VERSAO = '20261227t';
   var appUrl = 'app.js?v=' + VERSAO;
   window.APP_NOME = 'Windsurf Nacional'; window.APP_VERSAO = VERSAO;
   var am = document.createElement('script'); am.src = 'app-movel.js?v=' + VERSAO; am.async = false; document.head.appendChild(am);   /* app instalável */

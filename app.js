@@ -1686,7 +1686,7 @@ async function exportBlw(clsId,stId,par){
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([b],{type:'application/octet-stream'})); a.download=nome; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); }
 
 /* ---------- PDF ---------- */
-function pdfBtn(meta){ V.pdf=meta; if(CAP.downloads) return `<button class="sm pdfbtn" data-act="pdf" type="button">Descarregar PDF</button>`;
+function pdfBtn(meta){ V.pdf=meta; if(meta.antigo) return `<button class="sm pdfbtn" data-act="pdfhist" type="button">Descarregar PDF</button>`; if(CAP.downloads) return `<button class="sm pdfbtn" data-act="pdf" type="button">Descarregar PDF</button>`;
   const id=(S.pdfFiles||{})[pdfName(meta.file)];
   if(id&&/^[\w-]+$/.test(id)) return `<a class="pdflink" href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener">Abrir PDF ↗</a>`;
   return /^https:\/\//.test(S.pdfLink||'')?`<a class="pdflink" href="${esc(S.pdfLink)}" target="_blank" rel="noopener">PDF das classificações ↗</a>`:''; }
@@ -1704,6 +1704,7 @@ function tableData(table){
   const wide=head.length>11; return {head,num,body:[...table.tBodies[0].rows].map(r=>[...r.cells].map(c=>cellTxt(c,wide?'\n':' ')))};
 }
 function htmlTable(html){ const t=document.createElement('template'); t.innerHTML=html; return t.content.querySelector('table'); }
+const orgCods=st=>[st&&st.club,st&&st.club2].filter(Boolean), logosOrg=L=>{ const B=Object.assign({},LOGO_BASE,S.logos||{}); return (L||[]).map(c=>B[c]).filter(Boolean).slice(0,3); };
 function buildPdf(jsPDF,M,{head,num,body}){
   const nc=head.length, wide=nc>11, nameIdx=head.findIndex(h=>h==='Atleta'||h==='Embarcação');
   const FIX={'Pos.':8,'Vela':16,'Clube':24,'Classe':22,'Cat.':21,'Total':12,'Líq.':12,'Skipper':30,'Pontos':12,'Líquido':12};
@@ -1713,7 +1714,7 @@ function buildPdf(jsPDF,M,{head,num,body}){
   const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
   const rw=nr?Math.min(14,(W-24-fixed)/nr):0;
   try{ const lp=doc.getImageProperties(S.logo||LOGO_AFWP), lh=Math.min(17,24*lp.height/lp.width); doc.addImage(S.logo||LOGO_AFWP,'PNG',12,7.5,lh*lp.width/lp.height,lh); }catch(e){}
-  let lw=0; if(M.logo){ try{ const ip=doc.getImageProperties(M.logo), h=15, w=Math.min(26,h*ip.width/ip.height), hh=w<h*ip.width/ip.height?w*ip.height/ip.width:h; doc.addImage(M.logo,ip.fileType||'PNG',W-12-w,8+(15-hh)/2,w,hh); lw=w+4; }catch(e){ lw=0; } }
+  let lw=0; for(const lg of (M.logos||[]).slice().reverse()){ try{ const ip=doc.getImageProperties(lg), h=15, w=Math.min(26,h*ip.width/ip.height), hh=w<h*ip.width/ip.height?w*ip.height/ip.width:h; doc.addImage(lg,ip.fileType||'PNG',W-12-lw-w,8+(15-hh)/2,w,hh,undefined,'FAST'); lw+=w+4; }catch(e){} }
   doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(0,113,58); doc.text(`${NOME_CAMP} ${M.season||S.season}`,40,12.5);
   doc.setFontSize(11.5); doc.setTextColor(16,36,26); { let fs=11.5; while(fs>8&&doc.getTextWidth(M.title)>W-52-lw){ fs-=.5; doc.setFontSize(fs); } } doc.text(M.title,40,18.5); doc.setFontSize(11.5);
   doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(79,101,88); doc.text(doc.splitTextToSize(M.sub,W-52-lw),40,23.5);
@@ -1757,7 +1758,7 @@ function zipStore(files){
 function fnv(str){ let h=0x811c9dc5; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,0x01000193); } return (h>>>0).toString(16); }
 const etapaConfirmada=id=>{ const rs=S.races.filter(r=>r.stage===id); return rs.length>0&&rs.every(r=>r.status==='confirmada'); };
 function pdfJobs(){
-  const keep={route:V.route,stage:V.stage,cls:V.cls,cat:V.cat,hseason:V.hseason,hcls:V.hcls,hcat:V.hcat,pdf:V.pdf,etab:V.etab,etabStage:V.etabStage,etabPedido:V.etabPedido,dl:CAP.downloads}, jobs=[];
+  const keep={route:V.route,stage:V.stage,cls:V.cls,cat:V.cat,hseason:V.hseason,hcls:V.hcls,hprova:V.hprova,hcat:V.hcat,pdf:V.pdf,etab:V.etab,etabStage:V.etabStage,etabPedido:V.etabPedido,dl:CAP.downloads}, jobs=[];
   const grab=fn=>{ V.pdf=null; const html=fn(); const tb=V.pdf&&htmlTable(html); if(tb&&V.pdf) jobs.push({M:V.pdf,data:tableData(tb)}); };
   CAP.downloads=CAP.downloads||{};
   try{
@@ -1765,8 +1766,8 @@ function pdfJobs(){
     for(const st of S.stages) if(etapaConfirmada(st.id)) for(const c of clsJuntas(st)) if(regatasDe(c.id,st.id).length)
       for(const k of ['',...catsFrota(c.id,st)]){ V.stage=st.id; V.cls=c.id; V.cat=k; V.etab='class'; V.etabStage=st.id; grab(viewEtapas); }   // a tabela só existe no separador «Classificações»
     V.cat='';
-    V.hcat=''; (S.history||[]).forEach((H,hi)=>{ V.hseason=hi; [...H.classes,...(H.orc||[])].forEach(x=>{ V.hcls=x.id; grab(viewHistorico); }); });
-  } finally { CAP.downloads=keep.dl; Object.assign(V,{route:keep.route,stage:keep.stage,cls:keep.cls,cat:keep.cat,hseason:keep.hseason,hcls:keep.hcls,hcat:keep.hcat,pdf:keep.pdf,etab:keep.etab,etabStage:keep.etabStage,etabPedido:keep.etabPedido}); }
+    V.hcat=''; (S.history||[]).forEach((H,hi)=>{ if(H.antigo) return; V.hseason=hi; [...H.classes,...(H.orc||[])].forEach(x=>{ V.hcls=x.id; grab(viewHistorico); }); });
+  } finally { CAP.downloads=keep.dl; Object.assign(V,{route:keep.route,stage:keep.stage,cls:keep.cls,cat:keep.cat,hseason:keep.hseason,hcls:keep.hcls,hprova:keep.hprova,hcat:keep.hcat,pdf:keep.pdf,etab:keep.etab,etabStage:keep.etabStage,etabPedido:keep.etabPedido}); }
   jobs.forEach(j=>j.sig=fnv(JSON.stringify([j.M.title,j.M.sub,j.data.head,j.data.body])));
   return jobs;
 }
@@ -1805,7 +1806,7 @@ async function exportZip(btn){
       const cats=['',...catsFrota(c.id,st)]; V.cls=c.id;
       const T=etapaTable(c.id,st.id);
       if(T) for(const k of cats){ V.cat=k; const tb=htmlTable(resultTable(c.id,T,rotR)); if(!tb) continue;
-        const M={title:`${nomeEtapa(st)} · ${c.name}${k?' · '+catNome(k):''}`,sub:`${orgTxt(st)||'Clube a definir'} · ${st.dates||'datas a definir'} · Classificação ${stageStatusTxt(st).toLowerCase()} · ${regTxt(T)} · ${T.discards} descarte(s)`,file:`${pontua(st)?'Etapa '+nEtapa(st)+' ':''}${st.name} ${c.name} ${catNome(k)}`};
+        const M={title:`${nomeEtapa(st)} · ${c.name}${k?' · '+catNome(k):''}`,sub:`${orgTxt(st)||'Clube a definir'} · ${st.dates||'datas a definir'} · Classificação ${stageStatusTxt(st).toLowerCase()} · ${regTxt(T)} · ${T.discards} descarte(s)`,file:`${pontua(st)?'Etapa '+nEtapa(st)+' ':''}${st.name} ${c.name} ${catNome(k)}`,logos:logosOrg(orgCods(st))};
         files.push({name:pdfName(M.file),data:new Uint8Array(buildPdf(jsPDF,M,tableData(tb)).output('arraybuffer'))}); }
     }
   }catch(e){ console.log('zip',e); Object.assign(V,keep); return done('Erro ao gerar. Tente de novo.'); }
@@ -1922,34 +1923,38 @@ function viewEtapas(){
      return `<div class="tabs etabs" role="tablist" aria-label="Secções da etapa">${[['class','Classificações'],['quadro','Quadro Oficial de Avisos'+(nv&&V.etab!=='quadro'?` · ${nv} novo${nv>1?'s':''}`:'')],['pedidos','Pedidos']].map(([k,n])=>`<button class="tab" role="tab" data-etab="${k}" aria-pressed="${V.etab===k}">${n}</button>`).join('')}${btnProtestar(st)}</div>`; })()}
    ${V.etab==='quadro'?`${(()=>{ setTimeout(()=>lidoMarca(st.id),0); return ''; })()}${cardDecisao(st)}<div class="card noticecard"><h2>Quadro Oficial de Avisos · ${esc(st.name)}</h2>${cardDocsEtapa(st)}<h3 style="margin-top:4px">Avisos</h3>${noticeList(sortedNotices(n=>n.stage===st.id||!n.stage),false)}</div>${cardJuriPublico(st,'quadro')}`
     :V.etab==='pedidos'?cardPedidosEtapa(st)
-    :`${clsTabs(V.cls,'data-cls',CL)}${Fr.filter(k=>st.clsT&&TIPO_CLS[st.clsT[k]]).map(k=>`<p class="tipocls">${tipoClsTxt(st.clsT[k])} · ${esc(cls(k).name)}</p>`).join('')}${Fr.length>1?'<p class="note">Frota conjunta: estas classes largam juntas e têm uma só classificação. Para ver uma classe, escolha-a abaixo; os pontos são os da frota.</p>':''}${chips}${T&&podeWa(st.id)?`<p>${waLink(st.id,['Classificações ('+stageStatusTxt(st).toLowerCase()+') disponíveis.'],'resultados','Enviar classificações para o WhatsApp')}</p>`:''}${T?`<div class="notebar"><p class="note">${regTxt(T)} · ${T.rows.length} ${uns} · ${T.discards} descarte(s).</p>${pdfBtn({logo:lg||'',title:`${nomeEtapa(st)} · ${c.name}${catN?' · '+catN:''}`,sub:`${orgTxt(st)||'Clube a definir'} · ${st.dates||'datas a definir'} · Classificação ${stageStatusTxt(st).toLowerCase()} · ${regTxt(T)} · ${T.rows.length} ${uns} · ${T.discards} descarte(s)`,file:`${pontua(st)?'Etapa '+nEtapa(st)+' ':''}${st.name} ${c.name} ${catN}`,key:`et:${st.id}:${c.id}:${V.cat}`})}${blwBtn({cls:V.cls,stage:st.id})}</div>${resultTable(V.cls,T,rotR)}`:!stageStarted(st)?listaInscritos(st,V.cls):`<div class="empty">${esc((cru&&cru.semGrupo(st.id,V.cat))||st.note||'Sem resultados desta classe nesta etapa.')}</div>`}`}</div></section>`;
+    :`${clsTabs(V.cls,'data-cls',CL)}${Fr.filter(k=>st.clsT&&TIPO_CLS[st.clsT[k]]).map(k=>`<p class="tipocls">${tipoClsTxt(st.clsT[k])} · ${esc(cls(k).name)}</p>`).join('')}${Fr.length>1?'<p class="note">Frota conjunta: estas classes largam juntas e têm uma só classificação. Para ver uma classe, escolha-a abaixo; os pontos são os da frota.</p>':''}${chips}${T&&podeWa(st.id)?`<p>${waLink(st.id,['Classificações ('+stageStatusTxt(st).toLowerCase()+') disponíveis.'],'resultados','Enviar classificações para o WhatsApp')}</p>`:''}${T?`<div class="notebar"><p class="note">${regTxt(T)} · ${T.rows.length} ${uns} · ${T.discards} descarte(s).</p>${pdfBtn({logos:logosOrg(orgCods(st)),title:`${nomeEtapa(st)} · ${c.name}${catN?' · '+catN:''}`,sub:`${orgTxt(st)||'Clube a definir'} · ${st.dates||'datas a definir'} · Classificação ${stageStatusTxt(st).toLowerCase()} · ${regTxt(T)} · ${T.rows.length} ${uns} · ${T.discards} descarte(s)`,file:`${pontua(st)?'Etapa '+nEtapa(st)+' ':''}${st.name} ${c.name} ${catN}`,key:`et:${st.id}:${c.id}:${V.cat}`})}${blwBtn({cls:V.cls,stage:st.id})}</div>${resultTable(V.cls,T,rotR)}`:!stageStarted(st)?listaInscritos(st,V.cls):`<div class="empty">${esc((cru&&cru.semGrupo(st.id,V.cat))||st.note||'Sem resultados desta classe nesta etapa.')}</div>`}`}</div></section>`;
 }
 /* Separadores da etapa: abre no «Quadro Oficial de Avisos» quando há novidades de hoje (dia de prova), senão nas classificações. */
 function novosQuadro(st){ const lim=lidoRef(st.id), rec=x=>{ const t=new Date(x||0).getTime(); return t>lim; };
   return sortedNotices(n=>n.stage===st.id).filter(n=>rec(n.at)).length+docsEtapa(st).filter(d=>rec(d.at)).length; }
 function etabInicial(st){ const hoje=hojeISO(); return (novosQuadro(st)||prazosHoje(JURI.q&&JURI.q.prazos,st.id).length||S.races.some(r=>r.stage===st.id&&r.dia===hoje))?'quadro':'class'; }
+const HCATS=['Formula Foil','IQFOiL','FEM','Sub 17','Júnior','Youth','Sub 21','Sénior','Senior Plus','Master','Grand Master','Veterano','Legend','Super Legend','Leves','Pesados'];
 function viewHistorico(){
   if(!S.history){
     if(!HIST.err) loadHistorico().then(()=>{ if(V.route==='historico') render(); },()=>{ if(V.route==='historico') render(); });
     return `<section class="band"><div class="wrap"><h1>Histórico</h1><div class="empty">${HIST.err?'Não foi possível carregar o histórico. <button type="button" class="linkbtn" data-act="histretry">Tentar de novo</button>':'A carregar o histórico…'}</div></div></section>`; }
   const H=S.history[V.hseason]; if(!H) return '<section class="band"><div class="wrap"><div class="empty">Sem histórico.</div></div></section>';
   const tabs=[...H.classes.map(c=>({id:c.id,name:c.name})),...(H.orc||[]).map(o=>({id:o.id,name:o.name}))];
-  if(!V.hcls||!tabs.some(t=>t.id===V.hcls)) V.hcls=tabs[0].id;
-  let body='';
+  const parte=n=>{ const i=String(n).lastIndexOf(' · '); return i<0?[String(n),String(n)]:[n.slice(0,i),n.slice(i+3)]; }, prova=t=>parte(t.name)[0], provas=[...new Set(tabs.map(prova))];
+  if(!tabs.some(t=>t.id===V.hcls)) V.hcls=null; if(V.hcls) V.hprova=prova(tabs.find(t=>t.id===V.hcls)); if(!provas.includes(V.hprova)) V.hprova=null;
+  const daProva=V.hprova?tabs.filter(t=>prova(t)===V.hprova):[]; if(!V.hcls&&daProva.length) V.hcls=daProva[0].id;
+  let body=''; const antigo=!!H.antigo;
   const hc=H.classes.find(c=>c.id===V.hcls), ho=(H.orc||[]).find(o=>o.id===V.hcls); V.pdf=null;
   /* Categorias da classe nessa época (ex.: Feminino, Sub 11, Master): chips como no ranking atual; a ordem segue a da classe atual */
-  const hcats=hc?(()=>{ const u=[...new Set(hc.rows.flatMap(r=>r.cats||[]))].filter(Boolean), ord=(cls(hc.id)||{}).cats||[]; return u.sort((a,b)=>{ const x=ord.indexOf(a), y=ord.indexOf(b); return (x<0?99:x)-(y<0?99:y)||String(a).localeCompare(String(b),'pt'); }); })():[];
+  const hcats=hc?(()=>{ const u=[...new Set(hc.rows.flatMap(r=>r.cats||[]))].filter(Boolean), ord=antigo?HCATS:(cls(hc.id)||{}).cats||[]; return u.sort((a,b)=>{ const x=ord.indexOf(a), y=ord.indexOf(b); return (x<0?99:x)-(y<0?99:y)||String(a).localeCompare(String(b),'pt'); }); })():[];
   if(V.hcat&&!hcats.includes(V.hcat)) V.hcat='';
   const hrows=hc?(V.hcat?hc.rows.filter(r=>(r.cats||[]).includes(V.hcat)):hc.rows):[];
   const hchips=hcats.length?`<div class="tabs" role="group" aria-label="Categoria"><button class="chip" data-hcat="" aria-pressed="${!V.hcat}">Geral</button>${hcats.map(k=>`<button class="chip" data-hcat="${esc(k)}" aria-pressed="${V.hcat===k}">${esc(k)}</button>`).join('')}</div>`:'';
-  const hname=(hc||ho)?.name||'', hb=x=>`<div class="notebar">${x}${pdfBtn({season:H.season,title:`Classificação final · ${hname}${V.hcat?' · '+V.hcat:''}`,sub:x.replace(/<[^>]+>/g,''),file:`Classificação final ${H.season} ${hname}${V.hcat?' '+V.hcat:''}`,key:`h:${H.season}:${V.hcls}${V.hcat?':'+V.hcat:''}`})}${hc&&hc.unit!=='provas'&&isAdmin()&&CAP.code?`<button class="sm ghost" data-act="blwh" data-bh="${V.hseason}" data-bhc="${esc(hc.id)}" type="button" title="Ficheiro para abrir no Sailwave">Sailwave (.blw)</button>`:''}</div>`;
-  if(hc) body=`${hb(`<p class="note">${hrows.length} atletas${V.hcat?' ('+esc(V.hcat)+')':''} · ${hc.races.length} ${hc.unit||'regatas'} · classificação final${hc.unit?'':' (Sailwave)'}.</p>`)}<div class="scroll"><table><thead><tr><th class="n">${V.hcat?'Cat.':'Pos.'}</th>${V.hcat?'<th class="n">Geral</th>':''}<th class="stick">Atleta</th><th>Vela</th><th>Clube</th><th>Cat.</th>${hc.races.map(r=>`<th class="n">${esc(r)}</th>`).join('')}<th class="n">Total</th><th class="n">Líq.</th></tr></thead><tbody>
+  const hname=(hc||ho)?.name||'', hb=x=>`<div class="notebar">${x}${pdfBtn({season:H.season,title:`Classificação final · ${hname}${V.hcat?' · '+V.hcat:''}`,sub:x.replace(/<[^>]+>/g,''),file:`Classificação final ${H.season} ${hname}${V.hcat?' '+V.hcat:''}`,key:`h:${H.season}:${V.hcls}${V.hcat?':'+V.hcat:''}`,antigo,logos:logosOrg((hc||ho||{}).org)})}${hc&&hc.unit!=='provas'&&isAdmin()&&CAP.code?`<button class="sm ghost" data-act="blwh" data-bh="${V.hseason}" data-bhc="${esc(hc.id)}" type="button" title="Ficheiro para abrir no Sailwave">Sailwave (.blw)</button>`:''}</div>`;
+  if(hc) body=`${hb(`<p class="note">${hc.info?esc(hc.info)+'. ':''}${hrows.length} atletas${V.hcat?' ('+esc(V.hcat)+')':''} · ${hc.races.length} ${hc.unit||(hc.races.length===1?'regata':'regatas')} · classificação final${hc.unit||antigo?'':' (Sailwave)'}.</p>`)}<div class="scroll"><table><thead><tr><th class="n">${V.hcat?'Cat.':'Pos.'}</th>${V.hcat?'<th class="n">Geral</th>':''}<th class="stick">Atleta</th><th>Vela</th><th>Clube</th><th>Cat.</th>${hc.races.map(r=>`<th class="n">${esc(r)}</th>`).join('')}<th class="n">Total</th><th class="n">Líq.</th></tr></thead><tbody>
     ${hrows.map((r,i)=>`<tr class="${(V.hcat?i+1:r.rank)<=3?'top3':''}"><td class="n pos">${V.hcat?i+1:r.rank}</td>${V.hcat?`<td class="n">${r.rank}</td>`:''}<td class="stick big">${esc(r.name)}</td><td>${esc(r.sail)}</td><td>${esc(r.club)}</td><td>${esc(r.cats.join(' · '))}</td>${r.r.map(x=>{ if(typeof x==='string'){ const d=x[0]==='(', t=d?x.slice(1,-1):x, i=t.indexOf(' '); x=[i<0?t:t.slice(0,i), i<0?'':t.slice(i+1), d]; } return `<td class="r ${x[2]?'d':''}">${x[2]?'('+esc(x[0])+')':esc(x[0])}${x[1]?`<span class="c">${esc(x[1])}</span>`:''}</td>`; }).join('')}<td class="n">${esc(r.total)}</td><td class="n big">${esc(r.nett)}</td></tr>`).join('')}</tbody></table></div>`;
   if(ho) body=`${hb(`<p class="note">${ho.rows.length} embarcações · ${ho.provas.length} provas · ${esc(ho.name)}.</p>`)}<div class="scroll"><table><thead><tr><th class="n">Pos.</th><th class="stick">Embarcação</th><th>Clube</th><th>Skipper</th>${ho.provas.map(p=>`<th class="n">${esc(p)}</th>`).join('')}<th class="n">Total</th><th class="n">Líq.</th></tr></thead><tbody>
     ${ho.rows.map((r,i)=>`<tr class="${i<3?'top3':''}"><td class="n pos">${i+1}</td><td class="stick big">${esc(r.boat)}</td><td>${esc(r.club)}</td><td>${esc(r.skipper)}</td>${r.cells.map(c=>`<td class="r ${c.disc?'d':''}">${c.disc?'('+fmt(c.v)+')':fmt(c.v)}${(c.code||(c.dnc?'DNC':''))?`<span class="c">${esc(c.code||'DNC')}</span>`:''}</td>`).join('')}<td class="n">${fmt(r.total)}</td><td class="n big">${fmt(r.nett)}</td></tr>`).join('')}</tbody></table></div>`;
   return `<section class="band"><div class="wrap"><h1>Histórico</h1>
    <div class="tabs" role="group" aria-label="Época">${S.history.map((h,i)=>`<button class="tab" data-hseason="${i}" aria-pressed="${i===V.hseason}">${esc(h.season)}</button>`).join('')}</div>
-   <div class="tabs" role="group" aria-label="Classe">${tabs.map(t=>`<button class="tab" data-hcls="${t.id}" aria-pressed="${t.id===V.hcls}">${esc(t.name)}</button>`).join('')}</div>${hchips}${body}</div></section>`;
+   <div class="hprovas" role="group" aria-label="Provas de ${esc(H.season)}">${provas.map(p=>`<button type="button" class="hprova" data-hprova="${esc(p)}" aria-pressed="${p===V.hprova}" aria-expanded="${p===V.hprova}">${esc(p)}</button>`).join('')}</div>
+   ${V.hprova?`<div class="hdentro"><div class="tabs" role="group" aria-label="Classe">${daProva.map(t=>`<button class="tab" data-hcls="${t.id}" aria-pressed="${t.id===V.hcls}">${esc(parte(t.name)[1])}</button>`).join('')}</div>${hchips+body}</div>`:'<p class="note">Escolha a prova.</p>'}</div></section>`;
 }
 
 /* ---------- área reservada ---------- */
@@ -2590,13 +2595,37 @@ function histRanking(r,nome,k){ const T=rkTabela(r,nome); if(!T) return null;
 function historicoDaEpoca(provas, rks=[]){
   const out=[];
   /* Não há ranking anual: cada etapa entra por si. */
-  etapas().filter(stageStarted).forEach(st=>clsJuntas(st).forEach(c=>{ const T=etapaTable(c.id,st.id); if(T) out.push(histTabela(st.id+'-'+c.id,st.name+' · '+c.name,c.id,T,rotR)); }));
-  provasComResultados().filter(st=>provas.includes(st.id)).forEach(st=>clsJuntas(st).forEach(c=>{ const T=etapaTable(c.id,st.id); if(T) out.push(histTabela(st.id+'-'+c.id,st.name+' · '+c.name,c.id,T,rotR)); }));
+  etapas().filter(stageStarted).forEach(st=>clsJuntas(st).forEach(c=>{ const T=etapaTable(c.id,st.id); if(T) out.push(Object.assign(histTabela(st.id+'-'+c.id,st.name+' · '+c.name,c.id,T,rotR),{org:orgCods(st)})); }));
+  provasComResultados().filter(st=>provas.includes(st.id)).forEach(st=>clsJuntas(st).forEach(c=>{ const T=etapaTable(c.id,st.id); if(T) out.push(Object.assign(histTabela(st.id+'-'+c.id,st.name+' · '+c.name,c.id,T,rotR),{org:orgCods(st)})); }));
   rkDoFecho().filter(r=>rks.includes(r.id)).forEach(r=>rkClasses(r).forEach((nome,k)=>{ const T=histRanking(r,nome,k); if(T) out.push(T); }));
   return {season:S.season, classes:out}; }
 const epocaSeguinte = s => { const a=+String(s).slice(0,4); return a?String(a+1):''; };   // a época do windsurf é o ano civil
 const porConfirmar = () => S.races.filter(r=>pontua(stage(r.stage))&&daLigeira(stage(r.stage))&&r.status!=='confirmada');
 function fechoForm(){ if(!V.fecho||V.fecho.season!==S.season) V.fecho={season:S.season, nova:epocaSeguinte(S.season), provas:{}, rks:{}, et:{}}; return V.fecho; }
+/* Classificações antigas: um ficheiro com uma ou mais épocas anteriores à atual. Cada época do ficheiro substitui a que lá estiver. */
+const HANT={L:null,busy:false};
+async function pdfHist(t){ const tb=document.querySelector('main table'), M=V.pdf, tx=t.textContent; if(!tb||!M) return; t.disabled=true; t.textContent='A gerar…';
+  try{ const JP=await pdfLib(), a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buildPdf(JP,M,tableData(tb)).output('arraybuffer')],{type:'application/pdf'})); a.download=pdfName(M.file); document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); t.textContent=tx; }
+  catch(e){ t.textContent='Não foi possível gerar'; } t.disabled=false; }
+const histLinha=h=>`<b>${esc(h.season)}</b> · ${h.classes.length} ${h.classes.length===1?'classificação':'classificações'}: ${esc(h.classes.map(c=>`${c.name} (${c.rows.length})`).join('; '))}`;
+function cardHistAnt(){ if(!CAP.gas) return ''; if(!S.history&&!HIST.err) loadHistorico().then(()=>render(),()=>render());
+  const J=(S.history||[]).filter(h=>h.antigo), L=HANT.L;
+  return `<div class="card" style="margin-top:18px" id="histant"><h2>Classificações antigas</h2><p class="note">Épocas anteriores a ${esc(S.season)}, para o Histórico. Escolha o ficheiro (.json) com as classificações: vê primeiro o que traz e só depois grava. Se uma época já lá estiver, é substituída. As épocas fechadas nesta página não se mexem por aqui.</p>
+   ${J.length?`<ul class="log">${J.map(h=>`<li>${histLinha(h)} <button class="sm ghost" data-act="histdel" data-id="${esc(h.season)}" ${HANT.busy?'disabled':''}>Retirar</button></li>`).join('')}</ul>`:`<p class="mute">${S.history?'Ainda nenhuma.':HIST.err?'Não foi possível carregar o Histórico.':'A carregar…'}</p>`}
+   <div class="row"><label class="btn" style="cursor:pointer">Escolher ficheiro<input type="file" accept=".json,application/json" data-histant="1" style="display:none" ${HANT.busy?'disabled':''}></label></div>
+   ${L?`<h3>O ficheiro traz</h3><ul class="log">${L.map(h=>`<li>${histLinha(h)}</li>`).join('')}</ul><div class="row"><button class="pri" data-act="histimp" ${HANT.busy?'disabled':''}>${HANT.busy?'A gravar…':'Gravar no Histórico'}</button></div>`:''}</div>`; }
+function histValida(L){ if(!Array.isArray(L)||!L.length) return 'O ficheiro não tem épocas.';
+  for(const h of L){ if(!h||!/^(19|20)\d\d$/.test(h.season||'')||h.season>=S.season) return `A época «${(h&&h.season)||''}» não serve: tem de ser anterior a ${S.season}.`; if(!Array.isArray(h.classes)||!h.classes.length) return `A época ${h.season} não tem classificações.`;
+    for(const c of h.classes) if(!c||!c.id||!c.name||!Array.isArray(c.races)||!Array.isArray(c.rows)||c.rows.some(r=>!r||!r.name||!Array.isArray(r.cats)||!Array.isArray(r.r)||r.r.length!==c.races.length)) return `${h.season}: a classificação «${(c&&c.name)||''}» está incompleta.`; }
+  return new Set(L.map(h=>h.season)).size<L.length?'O ficheiro tem épocas repetidas.':''; }
+document.addEventListener('change',async ev=>{ const t=ev.target; if(!t||!t.dataset||!t.dataset.histant||!t.files||!t.files[0]) return; HANT.L=null; V.msg=null;
+  try{ const L=JSON.parse(await t.files[0].text()), m=histValida(L); if(m) V.msg=['err',m]; else HANT.L=L.sort((a,b)=>b.season.localeCompare(a.season)); }catch(e){ V.msg=['err','Este ficheiro não se consegue ler. Tem de ser o ficheiro .json das classificações.']; } render(); });
+const HANT_ERR={denied:'A sessão expirou ou não tem permissão. Saia e entre outra vez.',busy:'O servidor está ocupado. Tente outra vez.',fechada:'Uma dessas épocas foi fechada nesta página e não se substitui por aqui.',ficheiro:'O servidor não aceitou o ficheiro.',fn:'O servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.'};
+function histAccao(a,t){ if(HANT.busy) return; const del=a==='histdel', id=t.dataset.id, L=del?[{season:id,classes:[]}]:HANT.L; if(!L) return;
+  askConfirm(del?`Retirar a época ${id} do Histórico?`:`Gravar no Histórico ${L.length===1?'a época '+L[0].season:L.length+' épocas'}? Ficam visíveis para todos.`,async()=>{ HANT.busy=true; V.msg=null; render();
+    try{ const r=JSON.parse(await gasCall('importarHistorico',CAP.code||'',L)); HANT.busy=false;
+      if(!r.ok) V.msg=['err','Não foi gravado. '+(HANT_ERR[r.code]||r.code)]; else { delete S.history; HIST.p=null; await recarregarEstado(); try{ await loadHistorico(); }catch(e){} HANT.L=null; V.hseason=0; V.hcls=null; V.hcat=''; V.msg=['ok',del?`Época ${id} retirada do Histórico.`:'Gravado. Já está visível em «Histórico».']; } }
+    catch(e){ HANT.busy=false; V.msg=['err','Sem resposta do servidor. Atualize a página e veja o Histórico antes de tentar outra vez.']; } render(); }); }
 function secEpoca(){
   if(MOD!=='lig') return '<div class="card" style="margin-top:18px"><h2>Fechar a época</h2><p class="note">O fecho da época dos cruzeiros ainda está em preparação.</p></div>';
   const F=fechoForm(), pc=porConfirmar(), H=historicoDaEpoca([]), semRegatas=etapas().filter(st=>daLigeira(st)&&!stageStarted(st));
@@ -2614,7 +2643,7 @@ function secEpoca(){
    <p class="note">Marque as etapas que se mantêm e escreva as datas (pode deixar em branco e preencher depois, em «Calendário e regras», onde também acrescenta etapas novas).</p>
    <div class="scroll"><table><thead><tr><th>Manter</th><th>Etapa</th><th>Clube</th><th>Datas</th></tr></thead><tbody>
    ${etapas().filter(daLigeira).map(st=>{ const x=F.et[st.id]||{on:true,dates:''}; return `<tr><td><input type="checkbox" data-fet="${st.id}" ${x.on?'checked':''} aria-label="manter"></td><td>${esc(st.name)}</td><td>${esc(st.club||'a definir')}</td><td><input data-fdat="${st.id}" value="${esc(x.dates)}" placeholder="ex.: 20 a 23 de março de 2028" style="width:14em"></td></tr>`; }).join('')}</tbody></table></div>
-   <div class="row" style="margin-top:12px"><button class="pri" data-act="fecharepoca" ${bloqueio?'disabled':''}>Fechar a época ${esc(S.season)}</button></div></div>${cardReabrir()}`;
+   <div class="row" style="margin-top:12px"><button class="pri" data-act="fecharepoca" ${bloqueio?'disabled':''}>Fechar a época ${esc(S.season)}</button></div></div>${cardHistAnt()}${cardReabrir()}`;
 }
 /* Por precaução: desfazer o último fecho, a partir das cópias que o servidor guardou. */
 const feitoNaEpoca = () => `${clsCampeonato().reduce((n,c)=>n+(S.entries[c.id]||[]).length,0)} inscrição(ões) e ${S.races.length} regata(s)`;
@@ -3498,7 +3527,8 @@ document.addEventListener('click', async ev=>{
   if(t.dataset.cat!==undefined&&t.classList.contains('chip')){ V.cat=t.dataset.cat; render(); return; }
   if(t.dataset.stage){ V.stage=t.dataset.stage; { const m=(location.hash||'').match(/^#(quadro|pedidos|resultados|sinais|decisao)-/); V.decId=null; if(m) history.replaceState(null,'',location.pathname+location.search+'#'+(m[1]==='decisao'?'quadro':m[1])+'-'+V.stage); } render(); return; }
   if(t.dataset.etab){ if(V.etab==='quadro'&&t.dataset.etab!=='quadro') delete LIDO[V.stage]; V.etab=t.dataset.etab; V.etabStage=V.stage; if(V.etab==='pedidos'){ JURI.sent=null; JURI.rec=null; } const id=V.stage; history.replaceState(null,'',location.pathname+location.search+'#'+({class:'resultados',quadro:'quadro',pedidos:'pedidos'}[V.etab])+'-'+id); render(); return; }
-  if(t.dataset.hseason){ V.hseason=+t.dataset.hseason; V.hcls=null; V.hcat=''; render(); return; }
+  if(t.dataset.hseason){ V.hseason=+t.dataset.hseason; V.hcls=null; V.hprova=null; V.hcat=''; render(); return; }
+  if(t.dataset.hprova){ V.hprova=V.hprova===t.dataset.hprova?null:t.dataset.hprova; V.hcls=null; V.hcat=''; render(); return; }
   if(t.dataset.hcls){ V.hcls=t.dataset.hcls; V.hcat=''; render(); return; }
   if(t.dataset.hcat!==undefined&&t.classList.contains('chip')){ V.hcat=t.dataset.hcat; render(); return; }
   if(t.dataset.jsub){ V.jsub=t.dataset.jsub; render(); return; }
@@ -3510,6 +3540,8 @@ document.addEventListener('click', async ev=>{
   if(a.startsWith('pat')){ patClick(a,t); return; }
   if(a.startsWith('dd')){ ddClick(a,t); return; }
   if(a==='histretry'){ HIST.err=false; render(); return; }
+  if(a==='pdfhist'){ await pdfHist(t); return; }
+  if((a==='histimp'||a==='histdel')&&isAdmin()){ histAccao(a,t); return; }
   if(a==='pdf'){ makePdf(t); return; }
   if(a==='pdfzip'){ exportZip(t); return; }
   if(a==='adddoc'){ const u=$('#dUrl').value.trim(), ti=$('#dTitle').value.trim(); if(!ti||!okUrl(u)){ V.msg=['err','Indica o título e um link que comece por https://']; render(); return; }
@@ -4493,7 +4525,7 @@ function render(){
     if(sl||ref){ document.querySelectorAll('main .msg,main .nearmsg2').forEach(m=>{ if((!sl||!sl.contains(m))&&m.textContent===V.msg[1]) m.remove(); });
       const h='<div class="msg '+V.msg[0]+'" role="status">'+esc(V.msg[1])+'</div>';
       if(sl) sl.innerHTML=h; else { const d=document.createElement('div'); d.className='nearmsg2'; d.innerHTML=h; ref.after(d); } } }
-  try{ sessionStorage.setItem(SK('ca_pos'),JSON.stringify({stage:V.stage,cls:V.cls,cat:V.cat,etab:V.etab,etabStage:V.etabStage,sec:V.sec,hseason:V.hseason,hcls:V.hcls})); }catch(e){}
+  try{ sessionStorage.setItem(SK('ca_pos'),JSON.stringify({stage:V.stage,cls:V.cls,cat:V.cat,etab:V.etab,etabStage:V.etabStage,sec:V.sec,hseason:V.hseason,hcls:V.hcls,hprova:V.hprova})); }catch(e){}
 }
 function route(){ V.minha=!!V.minhaPend; V.minhaPend=false; const h=(location.hash||'#inicio').slice(1); if(h==='tv'||h.startsWith('tv-')){ V.route='tv'; V.tvStage=h.slice(3); TV.i=0; render(); return; }
   const md=h.match(/^decisao-(.+)-(p[0-9a-z]+)$/); V.decId=null; if(md&&S.stages.some(s=>s.id===md[1])){ V.route='etapas'; V.stage=V.etabStage=md[1]; V.etab='quadro'; V.decId=md[2]; render(); window.scrollTo(0,0); return; }
@@ -4510,7 +4542,7 @@ try{ const p=JSON.parse(CA_POS||'null'), h=(location.hash||'').slice(1);
     if(!espec&&p.stage&&S.stages.some(s=>s.id===p.stage)){ V.stage=p.stage; if(p.etab&&p.etabStage===p.stage){ V.etab=p.etab; V.etabStage=p.etabStage; } }
     if(p.cls&&S.classes.some(c=>c.id===p.cls)) V.cls=p.cls;
     if(typeof p.cat==='string') V.cat=p.cat;
-    if(p.sec) V.sec=p.sec; if(p.stage) V.jIni=true; POS=p; if(p.hseason!=null) V.hseason=p.hseason; if(p.hcls) V.hcls=p.hcls;
+    if(p.sec) V.sec=p.sec; if(p.stage) V.jIni=true; POS=p; if(p.hseason!=null) V.hseason=p.hseason; if(p.hcls) V.hcls=p.hcls; if(p.hprova) V.hprova=p.hprova;
     render(); } }catch(e){}
 try{ const sv=JSON.parse(sessionStorage.getItem(SK('ca_view'))||'null'); if(sv){ sessionStorage.removeItem(SK('ca_view')); Object.assign(V,{sec:sv.sec,cls:sv.cls,stage:sv.stage}); V.backTo=sv.route; } }catch(e){}
 /* Arranque com a cópia guardada no navegador (index.html): quando chegam os dados do servidor, troca-os e volta a desenhar.
