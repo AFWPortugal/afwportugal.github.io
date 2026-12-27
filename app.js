@@ -1303,31 +1303,53 @@ async function otwGravar(){ const f=Object.assign({dia:hojeISO(),regra:'42'},JUR
    Ficam afixados no topo do Quadro de avisos da etapa (e no separador Documentos). Publicam: clube organizador, juízes nomeados e AFWP. */
 const DOC_OF=['Anúncio de Regata','Instruções de Regata','Aditamento','Outro'];
 const podeDocEtapa=st=>!!CAP.code&&(isAdmin()||(V.role==='club'&&ehOrg(st,V.club))||isJuizDe(st));
+const DOC_ACC='.pdf,.jpg,.jpeg,.png,.docx,.xlsx', DOC_SOPDF=DOC_OF.slice(0,3), docAcc=t=>DOC_SOPDF.includes(t)?'.pdf':DOC_ACC;
+const docAbre=d=>d.ext?'Abrir ↗':'Abrir PDF ↗';
 function docsEtapa(st){ return (S.docs||[]).filter(d=>d.stage===st.id&&okUrl(d.url)&&(d.fileId||DOC_OF.includes(d.type)))
-  .sort((a,b)=>DOC_OF.indexOf(a.type)-DOC_OF.indexOf(b.type)||(a.n||0)-(b.n||0)||String(a.at||'').localeCompare(String(b.at||''))); }
+  .sort((a,b)=>(DOC_OF.indexOf(a.type)+1||99)-(DOC_OF.indexOf(b.type)+1||99)||(a.n||0)-(b.n||0)||String(a.at||'').localeCompare(String(b.at||''))); }
 function quandoTxt(iso){ if(!iso) return ''; const d=new Date(iso); return isNaN(d)?'':d.toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
 function cardDocsEtapa(st){ const L=docsEtapa(st), pode=podeDocEtapa(st), f=JURI.docf||{}, semIR=!isAdmin()&&!isJuizDe(st), reservado=t=>semIR&&(t==='Instruções de Regata'||t==='Aditamento'), TIPOS=DOC_OF.filter(t=>!reservado(t));
   if(!L.length&&!pode) return '';
   const novo=d=>d.at&&(Date.now()-new Date(d.at).getTime())<864e5;
   const temIR=L.some(d=>d.type==='Instruções de Regata');
   return `<div class="docsof"><h3 style="margin:0 0 6px">📌 Documentos oficiais da etapa</h3>
-   ${L.length?`<ul class="docs">${L.map(d=>`<li class="doc docln"><a href="${esc(d.url)}" target="_blank" rel="noopener"><span class="dt">${esc(d.type)}${d.n?' n.º '+d.n:''}</span><b>${esc(d.title)}</b><span class="note" style="margin:0">${d.at?'publicado '+esc(quandoTxt(d.at)):''}${d.v>1?' · versão '+d.v:''}</span>${novo(d)?'<span class="badge b-prov">novo</span>':''}<span class="go">Abrir PDF ↗</span></a>
-     ${podeWa(st.id)||(pode&&d.fileId)?`<div class="docbt">${pode&&d.fileId&&!reservado(d.type)?`<label class="btn sm ghost" style="cursor:pointer">Substituir PDF<input type="file" accept="application/pdf" data-docrep="${esc(d.id)}" style="display:none"></label><button class="sm ghost" data-act="docofdel" data-id="${esc(d.id)}">Apagar</button>`:''}${podeWa(st.id)?waLink(st.id,[d.type+(d.n?' n.º '+d.n:'')+': '+d.title,'Documento: '+d.url],'quadro','WhatsApp'):''}</div>`:''}</li>`).join('')}</ul>`:'<p class="mute" style="margin:0">Ainda não foram publicadas as Instruções de Regata.</p>'}
-   ${pode?`<details style="margin-top:8px"${JURI.docbusy?' open':''}><summary>Publicar documento (PDF)</summary>
+   ${L.length?`<ul class="docs">${L.map(d=>`<li class="doc docln"><a href="${esc(d.url)}" target="_blank" rel="noopener"><span class="dt">${esc(d.type)}${d.n?' n.º '+d.n:''}</span><b>${esc(d.title)}</b><span class="note" style="margin:0">${d.at?'publicado '+esc(quandoTxt(d.at)):''}${d.v>1?' · versão '+d.v:''}</span>${novo(d)?'<span class="badge b-prov">novo</span>':''}<span class="go">${docAbre(d)}</span></a>
+     ${podeWa(st.id)||(pode&&d.fileId)?`<div class="docbt">${pode&&d.fileId&&!reservado(d.type)?`<label class="btn sm ghost" style="cursor:pointer">Substituir<input type="file" accept="${docAcc(d.type)}" data-docrep="${esc(d.id)}" style="display:none"></label><button class="sm ghost" data-act="docofdel" data-id="${esc(d.id)}">Apagar</button>`:''}${podeWa(st.id)?waLink(st.id,[d.type+(d.n?' n.º '+d.n:'')+': '+d.title,'Documento: '+d.url],'quadro','WhatsApp'):''}</div>`:''}</li>`).join('')}</ul>`:'<p class="mute" style="margin:0">Ainda não foram publicadas as Instruções de Regata.</p>'}
+   ${pode?`<details style="margin-top:8px"${JURI.docbusy?' open':''}><summary>Publicar documento</summary>
      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><select data-docf="type">${TIPOS.map(t=>`<option ${((f.type||(temIR?'Aditamento':'Instruções de Regata'))===t)?'selected':''}>${t}</option>`).join('')}</select>
       <input data-docf="title" value="${esc(f.title||'')}" placeholder="Título (opcional)" style="min-width:14em">
-      <label class="btn pri" style="cursor:pointer">${JURI.docbusy?'A carregar…':'Escolher PDF e publicar'}<input type="file" accept="application/pdf" data-docnew="1" style="display:none" ${JURI.docbusy?'disabled':''}></label></div>
-     <p class="note">Até 15 MB. Fica público logo que é carregado, com a data e a hora. Os aditamentos são numerados sozinhos. ${semIR?'As Instruções de Regata e os aditamentos preparam-se no separador «Instruções de Regata» e são aprovados pela AFWP ou pelo PCR.':temIR?'Para corrigir as IR use «Substituir PDF».':''}</p></details>`:''}</div>`; }
+      <label class="btn pri" style="cursor:pointer">${JURI.docbusy?'A carregar…':'Escolher ficheiro e publicar'}<input type="file" accept="${DOC_ACC}" data-docnew="1" style="display:none" ${JURI.docbusy?'disabled':''}></label></div>
+     <p class="note">O ficheiro sai do seu computador ou telemóvel e a página guarda-o. O Anúncio, as Instruções e os aditamentos têm de ser PDF; os outros podem ser PDF, imagem (JPG ou PNG), Word ou Excel. Até 15 MB. Fica público logo que é carregado, com a data e a hora. Os aditamentos são numerados sozinhos. ${semIR?'As Instruções de Regata e os aditamentos preparam-se no separador «Instruções de Regata» e são aprovados pela AFWP ou pelo PCR.':temIR?'Para corrigir as IR use «Substituir».':''}</p></details>`:''}</div>`; }
 async function docOfEnviar(st,file,meta){
-  if(!file) return; if(!/pdf$/i.test(file.type)&&!/\.pdf$/i.test(file.name)){ V.msg=['err','Escolha um ficheiro PDF.']; render(); return; }
-  if(file.size>15*1048576){ V.msg=['err','O PDF tem mais de 15 MB.']; render(); return; }
+  if(!file||JURI.docbusy) return; const tipoD=meta.replaceId?((S.docs||[]).find(d=>d.id===meta.replaceId)||{}).type:meta.type, soPdf=DOC_SOPDF.includes(tipoD);
+  if(!(soPdf?/\.pdf$/i:/\.(pdf|jpe?g|png|docx|xlsx)$/i).test(file.name)){ V.msg=['err',soPdf?`${tipoD}: tem de ser um ficheiro PDF.`:'Formato não aceite. Use PDF, JPG, PNG, Word (.docx) ou Excel (.xlsx).']; render(); return; }
+  meta.nome=file.name.slice(-60);
+  if(file.size>15*1048576){ V.msg=['err','O ficheiro tem mais de 15 MB.']; render(); return; }
   JURI.docbusy=true; V.msg=['warn','A carregar '+file.name+'…']; render();
   try{ const b64=u8b64(new Uint8Array(await file.arrayBuffer()));
-    const r=JSON.parse(await gasCall('publicarDocEtapa',CAP.code||'',st.id,meta,b64));
-    if(r.ok){ JURI.docf={}; await recarregarEstado(); V.msg=['ok',`Publicado: ${r.doc.type}${r.doc.n?' n.º '+r.doc.n:''} · ${r.doc.title}.`]; }
-    else V.msg=['err',r.code==='denied'?'Só o clube organizador, os juízes nomeados para esta etapa e a AFWP podem publicar.':r.code==='aprovacao'?'As Instruções de Regata e os aditamentos publicam-se no separador «Instruções de Regata», com aprovação da AFWP ou do PCR.':'Não publicado ('+r.code+').']; }
+    const r=JSON.parse(await gasCall('publicarDocEtapa',CAP.code||'',st?st.id:'',meta,b64));
+    if(r.ok){ JURI.docf={}; ADOC.title=''; await recarregarEstado(); V.msg=['ok',`Publicado: ${r.doc.type}${r.doc.n?' n.º '+r.doc.n:''} · ${r.doc.title}.`]; }
+    else V.msg=['err',r.code==='denied'?'Só o clube organizador, os juízes nomeados para esta etapa e a AFWP podem publicar.':r.code==='aprovacao'?'As Instruções de Regata e os aditamentos publicam-se no separador «Instruções de Regata», com aprovação da AFWP ou do PCR.':r.code==='naopdf'?'Este tipo de documento tem de ser PDF.':r.code==='formato'?'O conteúdo do ficheiro não corresponde a PDF, JPG, PNG, Word (.docx) ou Excel (.xlsx).':!st&&r.code==='etapa'?'O servidor ainda não aceita documentos gerais: falta fazer «Implementar» no Apps Script.':'Não publicado ('+r.code+').']; }
   catch(e){ V.msg=['err','Não publicado: '+String(e&&e.message||e)]; }
   JURI.docbusy=false; render(); }
+
+/* ---------- Fotos de cada prova ----------
+   S.fotos[etapa]={url,at,by}: link do álbum. Só muda por gravarFotos (AFWP e clube organizador). Botão no topo da etapa, no cartão da página inicial e, fechada a época, no Histórico. */
+const FOTOS={busy:false,ok:'',err:'',txt:null,st:''};
+const fotosDe=st=>{ const f=st&&(S.fotos||{})[st.id]; return f&&okUrl(f.url)?f:null; };
+const fotosLk=(url,nome,cl,txt)=>okUrl(url)?`<a class="${cl}" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Fotos de ${esc(nome)} (abre noutra página)">📷 ${txt} ↗</a>`:'';
+const fotosBt=(st,cl,txt)=>{ const f=fotosDe(st); return f?fotosLk(f.url,st.name,cl,txt):''; };
+function cardFotos(st){ if(!podeCartaz(st)) return ''; if(FOTOS.st!==st.id) Object.assign(FOTOS,{ok:'',err:'',txt:null,st:st.id}); const f=fotosDe(st);
+  return `<div class="card fotosed"><h2>Fotos da prova · ${esc(st.name)}</h2><p class="note" style="margin-top:0">Cole o link do álbum (Google Fotos, Facebook, Flickr…). Aparece como botão «Fotos da prova» no topo da página da etapa e no cartão da página inicial. Confirme antes que o álbum está partilhado com qualquer pessoa que tenha o link.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><input id="fotosUrl" type="url" inputmode="url" aria-label="Link do álbum de fotos" value="${esc(FOTOS.txt!=null?FOTOS.txt:f?f.url:'')}" placeholder="https://…" style="flex:1 1 18em;min-width:0"><button class="pri" data-act="fotosgr" ${FOTOS.busy?'disabled':''}>${FOTOS.busy?'A gravar…':'Gravar link'}</button>${f?`<button class="ghost" data-act="fotosdel" ${FOTOS.busy?'disabled':''}>Retirar</button>`:''}</div>
+   ${f?`<p class="note">Gravado ${esc(quandoTxt(f.at))}${f.by?' por '+esc(f.by):''}. ${fotosLk(f.url,st.name,'pdflink','Experimentar o link')}</p>`:''}
+   ${FOTOS.err?`<div class="msg err">${esc(FOTOS.err)}</div>`:FOTOS.ok?`<div class="msg ok">${esc(FOTOS.ok)}</div>`:''}</div>`; }
+const FOTOS_ERR={denied:'só a AFWP e o clube organizador podem mudar este link.',fn:'o servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.',link:'o link tem de começar por https:// e não pode ter espaços.',etapa:'esta etapa já não existe.'};
+async function fotosGravar(st,url){ if(!st||FOTOS.busy) return; url=url.trim(); FOTOS.ok=FOTOS.err=''; FOTOS.txt=url||null;
+  if(url&&!/^[a-z]+:/i.test(url)&&/^[^\s\/]+\.[^\s]+$/.test(url)) FOTOS.txt=url='https://'+url; url=url.replace(/^http:/i,'https:');
+  FOTOS.busy=true; render();
+  try{ const r=JSON.parse(await gasCall('gravarFotos',CAP.code||'',st.id,url)); if(r.ok){ await recarregarEstado(); FOTOS.txt=null; FOTOS.ok=url?'Link gravado. O botão já aparece na etapa.':'Link retirado.'; } else FOTOS.err='Não gravado: '+(FOTOS_ERR[r.code]||r.code); }
+  catch(e){ FOTOS.err='Não gravado: '+String(e&&e.message||e); } FOTOS.busy=false; render(); }
 
 /* ---------- Cartaz de cada prova ----------
    Imagem ou PDF escolhido na página: reduz-se aqui (1600 píxeis e uma miniatura); a grande fica no Drive e a miniatura vem com os dados. Publicam: AFWP e clube organizador. */
@@ -1539,7 +1561,7 @@ document.addEventListener('input', ev=>{ const t=ev.target;
   if(t.dataset&&t.dataset.ped){ const id=t.dataset.ped; (JURI.edit[id]=JURI.edit[id]||{})[t.dataset.f]=t.value; rascAgendar(id); } });
 function cartaoEtapa(s){ const ct=cartazBt(s); return `<div class="stagecx${ct?' tem':''}">${ct}<a class="stage" href="#etapas" data-gostage="${s.id}"><b>${pontua(s)?nEtapa(s)+'. ':''}${esc(s.name)}</b>
    <div class="meta">${esc(orgTxt(s)||'Clube a definir')}</div><div class="meta">${esc(s.dates||'Datas a definir')}</div>${(L=>L.length?`<div class="clsl">${L.map(([t,n])=>`<div><span>${t}:</span> ${esc(n)}</div>`).join('')}</div>`:'')(clsEtapaTxt(s))}
-   <div class="row" style="margin-top:6px"><span class="badge ${stageStatus(s)}">${esc(stageStatusTxt(s))}</span>${s.prova?'<span class="badge b-par">Outra prova</span>':''}</div><span class="go">${S.races.some(r=>r.stage===s.id)?'Ver classificações →':s.prova?'Ver prova →':'Ver etapa →'}</span></a></div>`; }
+   <div class="row" style="margin-top:6px"><span class="badge ${stageStatus(s)}">${esc(stageStatusTxt(s))}</span>${s.prova?'<span class="badge b-par">Outra prova</span>':''}</div><span class="go">${S.races.some(r=>r.stage===s.id)?'Ver classificações →':s.prova?'Ver prova →':'Ver etapa →'}</span></a>${fotosBt(s,'fotoslk','Fotos')}</div>`; }
 function viewInicio(){
   return `<section class="hero band"><div class="wrap"><h1>${NOME_CAMP} ${esc(S.season)}</h1>
    <p>Classificações publicadas no fim de cada regata, primeiro como provisórias e confirmadas no fim do dia.</p>
@@ -1917,7 +1939,7 @@ function viewEtapas(){
   return `<section class="band"><div class="wrap"><div class="stagehead"><div class="sh-main"><h1>Etapas</h1>
    <div class="tabs" role="group" aria-label="Etapa">${S.stages.filter(pontua).map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${nEtapa(s)}. ${esc(s.name)}</button>`).join('')}</div>
    ${S.stages.some(s=>s.prova)?`<div class="tabs" role="group" aria-label="Outras provas" style="margin-top:-4px"><span class="mute" style="align-self:center;font-size:13px">Outras provas:</span>${S.stages.filter(s=>s.prova).map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${esc(s.name)}</button>`).join('')}</div>`:''}
-   <p class="note">${esc(orgTxt(st))} · ${esc(st.dates||'datas a definir')} · <span class="badge ${stageStatus(st)}">${esc(stageStatusTxt(st))}</span></p></div>${cartazBt(st)||logoBox?`<div class="sh-lado">${cartazBt(st,' fl')}${logoBox}</div>`:''}</div>${patSiteHtml(st)}
+   <p class="note">${esc(orgTxt(st))} · ${esc(st.dates||'datas a definir')} · <span class="badge ${stageStatus(st)}">${esc(stageStatusTxt(st))}</span></p>${fotosDe(st)?`<p style="margin:8px 0 14px">${fotosBt(st,'btn fotosbt','Fotos da prova')}</p>`:''}</div>${cartazBt(st)||logoBox?`<div class="sh-lado">${cartazBt(st,' fl')}${logoBox}</div>`:''}</div>${patSiteHtml(st)}
    ${cardSinais(st)}${podeSinal(st)?`<p style="margin:-6px 0 10px"><button class="sm ghost" data-act="sinir">Gerir sinais (içar, arriar, cancelar) →</button></p>`:''}
    ${(()=>{ if(V.etabStage!==st.id){ V.etabStage=st.id; V.etab=V.etabPedido||etabInicial(st); V.etabPedido=null; } const nv=novosQuadro(st);
      return `<div class="tabs etabs" role="tablist" aria-label="Secções da etapa">${[['class','Classificações'],['quadro','Quadro Oficial de Avisos'+(nv&&V.etab!=='quadro'?` · ${nv} novo${nv>1?'s':''}`:'')],['pedidos','Pedidos']].map(([k,n])=>`<button class="tab" role="tab" data-etab="${k}" aria-pressed="${V.etab===k}">${n}</button>`).join('')}${btnProtestar(st)}</div>`; })()}
@@ -1954,7 +1976,7 @@ function viewHistorico(){
   return `<section class="band"><div class="wrap"><h1>Histórico</h1>
    <div class="tabs" role="group" aria-label="Época">${S.history.map((h,i)=>`<button class="tab" data-hseason="${i}" aria-pressed="${i===V.hseason}">${esc(h.season)}</button>`).join('')}</div>
    <div class="hprovas" role="group" aria-label="Provas de ${esc(H.season)}">${provas.map(p=>`<button type="button" class="hprova" data-hprova="${esc(p)}" aria-pressed="${p===V.hprova}" aria-expanded="${p===V.hprova}">${esc(p)}</button>`).join('')}</div>
-   ${V.hprova?`<div class="hdentro"><div class="tabs" role="group" aria-label="Classe">${daProva.map(t=>`<button class="tab" data-hcls="${t.id}" aria-pressed="${t.id===V.hcls}">${esc(parte(t.name)[1])}</button>`).join('')}</div>${hchips+body}</div>`:'<p class="note">Escolha a prova.</p>'}</div></section>`;
+   ${V.hprova?`<div class="hdentro">${(H.fotos||{})[V.hprova]?`<p style="margin:0 0 10px">${fotosLk(H.fotos[V.hprova],V.hprova,'btn fotosbt','Fotos da prova')}</p>`:''}<div class="tabs" role="group" aria-label="Classe">${daProva.map(t=>`<button class="tab" data-hcls="${t.id}" aria-pressed="${t.id===V.hcls}">${esc(parte(t.name)[1])}</button>`).join('')}</div>${hchips+body}</div>`:'<p class="note">Escolha a prova.</p>'}</div></section>`;
 }
 
 /* ---------- área reservada ---------- */
@@ -2006,7 +2028,7 @@ function viewClubes(){
   if(isAdmin()){
     const g=CAP.gas;
     if(V.sec==='cr_av') V.sec='adm_avisos';
-    const rowsAdm=[['Administração',[['admin','Acessos'],['adm_cal','Calendário e regras'],['adm_cls','Classes e categorias'],['adm_docs','Links, documentos e PDFs'],['adm_avisos','Quadro de avisos'],...(g?[['users','Utilizadores'],['adm_epoca','Fechar época']]:[])]]];
+    const rowsAdm=[['Administração',[['admin','Acessos'],['adm_cal','Calendário e regras'],['adm_cls','Classes e categorias'],['adm_docs','Documentos e PDFs'],['adm_avisos','Quadro de avisos'],...(g?[['users','Utilizadores'],['adm_epoca','Fechar época']]:[])]]];
     grupos=[['clubes','Clubes','inscritos',rowsClube],['cr','Comissão de Regatas',g?'cr_ped':'cr_chegadas',linhasCom('cr_',true,false,true)],
       ...(g?[['cp','Comissão de Protestos','cp_ped',linhasCom('cp_',false,true,true)]]:[]),['adm','Administração','admin',rowsAdm]];
     if(temAtleta()) grupos.push(['eu','Eu, atleta','eu',[['Eu, atleta',[['eu','Eu, atleta']]]]]);
@@ -2864,12 +2886,14 @@ function viewDocumentos(){
   return `<section class="band"><div class="wrap"><h1>Documentos técnicos</h1><p class="note">Regulamento do campeonato, anúncios e instruções de regata de cada etapa, aditamentos e comunicados.</p>
    ${body||'<div class="empty">Os documentos técnicos da época vão ser publicados aqui.</div>'}</div></section>`;
 }
+/* AFWP: todos os documentos da época, gerais e das etapas. O ficheiro é carregado aqui e o servidor guarda-o. */
+const ADOC={type:'Regulamento',title:'',stage:''};
 function secDocs(){
-  const docs=S.docs||[];
-  const stOpt=sel=>`<option value="">Campeonato (geral)</option>`+S.stages.map(st=>`<option value="${st.id}" ${sel===st.id?'selected':''}>${esc(nomeEtapa(st))}</option>`).join('');
-  return `<div class="card" style="margin-top:18px"><h2>Documentos técnicos</h2><p class="note">Cola o link de partilha do documento (por exemplo do OneDrive: botão direito → Partilhar → "Qualquer pessoa com a ligação pode ver" → Copiar ligação).</p>
-   ${docs.length?`<div class="scroll"><table><thead><tr><th>Tipo</th><th>Título</th><th>Etapa</th><th>Link</th><th></th></tr></thead><tbody>${docs.map(d=>`<tr><td>${esc(d.type)}</td><td>${esc(d.title)}</td><td>${esc(d.stage?(stage(d.stage)||{}).name||'':'Geral')}</td><td>${okUrl(d.url)?`<a href="${esc(d.url)}" target="_blank" rel="noopener">abrir ↗</a>`:'—'}</td><td><button class="sm ghost" data-act="rmdoc" data-id="${esc(d.id)}">Apagar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Ainda não há documentos.</p>'}
-   <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><select id="dType">${DOCTYPES.map(t=>`<option>${t}</option>`).join('')}</select><input id="dTitle" placeholder="Título (ex.: Anúncio de Regata – Lagos)" style="min-width:16em"><select id="dStage">${stOpt('')}</select><input id="dUrl" placeholder="https://1drv.ms/..." style="min-width:16em"><button class="pri" data-act="adddoc">Adicionar documento</button></div></div>`;
+  const docs=S.docs||[], tipos=DOCTYPES.map(t=>`<option ${ADOC.type===t?'selected':''}>${t}</option>`).join('');
+  return `<div class="card docsadm" style="margin-top:18px"><h2>Documentos técnicos</h2><p class="note">Escolha o ficheiro no computador ou no telemóvel: a página guarda-o e publica-o no separador «Documentos». Não é preciso ter acesso ao Drive.</p>
+   ${docs.length?`<div class="scroll"><table><thead><tr><th>Tipo</th><th>Título</th><th>Etapa</th><th>Ficheiro</th><th></th></tr></thead><tbody>${docs.map(d=>`<tr><td>${esc(d.type)}${d.n?' n.º '+d.n:''}</td><td>${esc(d.title)}</td><td>${esc(d.stage?(stage(d.stage)||{}).name||'':'Geral')}</td><td>${okUrl(d.url)?`<a href="${esc(d.url)}" target="_blank" rel="noopener">abrir ↗</a>`:'—'}${d.fileId?'':'<div class="mute">link antigo</div>'}</td><td style="white-space:nowrap">${d.fileId?`<label class="btn sm ghost" style="cursor:pointer">Substituir<input type="file" accept="${docAcc(d.type)}" data-adocrep="${esc(d.id)}" style="display:none" ${JURI.docbusy?'disabled':''}></label> <button class="sm ghost" data-act="docofdel" data-id="${esc(d.id)}">Apagar</button>`:`<button class="sm ghost" data-act="rmdoc" data-id="${esc(d.id)}">Apagar</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Ainda não há documentos.</p>'}
+   <h3 style="margin-top:14px">Novo documento</h3><div class="row" style="flex-wrap:wrap;gap:8px"><select data-adoc="type" aria-label="Tipo">${tipos}</select><select data-adoc="stage" aria-label="Etapa"><option value="">Geral (toda a época)</option>${S.stages.map(st=>`<option value="${st.id}" ${ADOC.stage===st.id?'selected':''}>${esc(nomeEtapa(st))}</option>`).join('')}</select><input data-adoc="title" value="${esc(ADOC.title)}" placeholder="Título (opcional)" style="min-width:16em"><label class="btn pri" style="cursor:pointer">${JURI.docbusy?'A carregar…':'Escolher ficheiro e publicar'}<input type="file" accept="${DOC_ACC}" data-adocnew="1" style="display:none" ${JURI.docbusy?'disabled':''}></label></div>
+   <p class="note">PDF, imagem (JPG ou PNG), Word ou Excel, até 15 MB. O Anúncio, as Instruções e os aditamentos têm de ser PDF. Fica público logo que é carregado.</p></div>`;
 }
 function secAdmin(part){
   const pend=Object.entries(S.pending||{}), users=Object.entries(S.users||{});
@@ -2877,8 +2901,7 @@ function secAdmin(part){
   const cAcessos=`<div class="card"><h2>Pedidos de acesso</h2>${pend.length?pend.map(([id,p])=>`<div class="row" style="margin:6px 0"><b>${esc(nm(id))}</b> → ${esc(clubName(p.club))} <button class="sm pri" data-act="approve" data-id="${id}">Aprovar</button><button class="sm ghost" data-act="reject" data-id="${id}">Recusar</button></div>`).join(''):'<p class="mute">Sem pedidos.</p>'}
    <h3>Utilizadores dos clubes</h3>${users.length?users.map(([id,u])=>`<div class="row" style="margin:6px 0">${esc(nm(id))} · ${esc(clubName(u.club))} <button class="sm ghost" data-act="rmuser" data-id="${id}">Retirar acesso</button></div>`).join(''):'<p class="mute">Ainda nenhum. Partilhe a página como Editor com cada clube; ao abrirem, pedem acesso aqui.</p>'}</div>`;
   const cPdfs=`<div class="card" style="margin-top:18px"><h2>PDFs públicos</h2><p class="note">Os PDF das classificações ficam na pasta pública do Google Drive. Sempre que alguém com sessão grava alterações, os PDFs que mudaram são atualizados automaticamente (mantêm o mesmo link). Na página, qualquer pessoa pode também descarregar o PDF de cada classificação.</p>${CAP.gas?`<div class="row" style="margin-top:8px"><button data-act="pdfdrive">Atualizar PDFs no Drive agora</button><span class="note pdfst">${V.pdfStatus?' · '+esc(V.pdfStatus):''}</span></div>`:''}
-   <label class="f" style="margin-top:8px">Link da pasta partilhada (Google Drive)<input id="pdfLink" value="${esc(S.pdfLink||'')}" placeholder="https://drive.google.com/drive/folders/..."></label>
-   <div class="row" style="margin-top:8px"><button class="pri" data-act="savepdflink">Gravar link</button>${CAP.downloads?`<select id="pdfStage">${S.stages.filter(x=>S.races.some(r=>r.stage===x.id)).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button data-act="pdfzip">Descarregar .zip da etapa</button>`:''}</div></div>`;
+   <div class="row" style="margin-top:8px">${okUrl(S.pdfLink)?`<a class="pdflink" href="${esc(S.pdfLink)}" target="_blank" rel="noopener">Ver a pasta pública dos PDF ↗</a>`:''}${CAP.downloads?`<select id="pdfStage">${S.stages.filter(x=>S.races.some(r=>r.stage===x.id)).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button data-act="pdfzip">Descarregar .zip da etapa</button>`:''}</div></div>`;
   const cCal=`<div class="card" style="margin-top:18px"><h2>Calendário</h2><div class="scroll"><table><thead><tr><th>#</th><th>Etapa / prova</th><th>Código</th><th>Clube organizador</th><th>Datas</th><th>Nota pública</th><th></th></tr></thead><tbody>
    ${S.stages.map(s=>`<tr><td>${pontua(s)?nEtapa(s):'—'}</td><td><input data-stg="${s.id}" data-f="name" value="${esc(s.name)}" style="width:10em">${s.prova?`<div class="mute" style="font-size:.85em">Outra prova · ${esc(classesDe(s).map(c=>c.name).join(', ')||'sem classes')}</div>`:''}</td><td><input class="small" data-stg="${s.id}" data-f="code" value="${esc(s.code)}" style="width:4em"></td>
      <td><select data-stg="${s.id}" data-f="club"><option value="">a definir</option>${orgCodes().map(c=>`<option value="${c}" ${c===s.club?'selected':''}>${esc(c)}</option>`).join('')}</select><br><select data-stg="${s.id}" data-f="club2" aria-label="2.º clube organizador" style="margin-top:4px"><option value="">sem 2.º clube</option>${orgCodes().map(c=>`<option value="${c}" ${c===s.club2?'selected':''}>${esc(c)}</option>`).join('')}</select></td>
@@ -3389,7 +3412,7 @@ function secDocsDaEtapa(filt,semTabs){
   if(!list.some(s=>s.id===V.stage)) V.stage=list[0].id;
   const st=stage(V.stage);
   return `${semTabs?'':`<div class="tabs" role="group" aria-label="Etapa">${list.map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${esc(s.name)}</button>`).join('')}</div>`}
-   ${cardCartaz(st)}<div class="card"><h2>Documentos da etapa · ${esc(st.name)}</h2>${cardDocsEtapa(st)||'<p class="mute">Ainda não há documentos nesta etapa.</p>'}</div>`;
+   ${cardCartaz(st)}${cardFotos(st)}<div class="card"><h2>Documentos da etapa · ${esc(st.name)}</h2>${cardDocsEtapa(st)||'<p class="mute">Ainda não há documentos nesta etapa.</p>'}</div>`;
 }
 async function docOpen(id,btn){
   const st=stage(V.stage), w=window.open('','_blank'); const label=btn.textContent; btn.disabled=true; btn.textContent='A abrir…';
@@ -3544,8 +3567,6 @@ document.addEventListener('click', async ev=>{
   if((a==='histimp'||a==='histdel')&&isAdmin()){ histAccao(a,t); return; }
   if(a==='pdf'){ makePdf(t); return; }
   if(a==='pdfzip'){ exportZip(t); return; }
-  if(a==='adddoc'){ const u=$('#dUrl').value.trim(), ti=$('#dTitle').value.trim(); if(!ti||!okUrl(u)){ V.msg=['err','Indica o título e um link que comece por https://']; render(); return; }
-    S.docs=S.docs||[]; S.docs.push({id:'d'+Date.now().toString(36),type:$('#dType').value,title:ti,stage:$('#dStage').value,url:u}); await save('Documento publicado: '+ti); return; }
   if(a==='chgnovo'){ await chgCriar(); return; }
   if(a==='sincls'){ const st=stage(V.stage); if(!st) return; const id=t.dataset.id, L=classesDe(st).map(c=>c.id); let k=(SIN.f||{}).cls||[];
     k=!id?[]:k.includes(id)?k.filter(x=>x!==id):[...k,id]; if(k.length===L.length) k=[];
@@ -3621,6 +3642,8 @@ document.addEventListener('click', async ev=>{
     if(a==='barco+') f.barcos.push({sail:'',cls:''}); else f.barcos.splice(+t.dataset.i,1); render(); return; }
   if(a==='pedofenviar'){ await enviarOficial(); return; }
   if(a==='cartazver'){ cartazAbrir(stage(t.dataset.id)); return; }
+  if(a==='fotosgr'){ const v=$('#fotosUrl').value; if(!v.trim()){ FOTOS.ok=''; FOTOS.err='Cole primeiro o link.'; render(); return; } await fotosGravar(stage(V.stage),v); return; }
+  if(a==='fotosdel'){ const st=stage(V.stage); askConfirm(`Retirar o link das fotos de ${st.name}?`,()=>fotosGravar(st,'')); return; }
   if(a==='cartazdel'){ cartazApagar(stage(V.stage)); return; }
   if(a==='diagabrir'){ diagAbrir(); return; }
   if(a==='diagtirar'){ diagTexto(''); JURI.diag=JURI.diagR=null; JURI.aerr=''; render(); return; }
@@ -3675,7 +3698,6 @@ document.addEventListener('click', async ev=>{
     lerClasses(); const c={id:'c'+uid(),name:n,cats:[]}; c.cats=catsProposta(c); c.catsOk=1; const f=S.classes.findIndex(x=>x.prova); S.classes.splice(f<0?S.classes.length:f,0,c); S.entries[c.id]=[]; await save(`Classe criada: ${n}`); return; }
   if(a==='clsdel'&&isAdmin()){ const c=cls(t.dataset.id); if(!c||!clsVazia(c)) return; lerClasses();
     askConfirm(`Retirar a classe ${c.name}? Não tem inscritos nem regatas.`, async()=>{ S.classes=S.classes.filter(x=>x.id!==c.id); delete S.entries[c.id]; S.stages.forEach(s=>{ if(s.clsT) delete s.clsT[c.id]; }); if(V.cls===c.id) V.cls=(S.classes[0]||{}).id; await save(`Classe retirada: ${c.name}`); }); return; }
-  if(a==='savepdflink'){ const v=$('#pdfLink').value.trim(); if(v&&!/^https:\/\//.test(v)){ V.msg=['err','O link tem de começar por https://']; render(); return; } S.pdfLink=v; await save(); return; }
   if(a==='request'){ const club=$('#reqClub').value; S.pending=S.pending||{}; S.pending[CAP.me]={club,at:nowTxt()}; await save(); return; }
   if(a==='newrace'){ const n=regatasDe(V.cls,V.stage).length+1; V.editor={id:uid(),stage:V.stage,cls:V.cls,n,lines:[],careful:false,dia:hojeISO(),ult:''}; V.msg=null; render(); return; }
   if(a==='insgrava'){ const st=stage(V.stage), M=new Set([...document.querySelectorAll('[data-ins]')].filter(i=>i.checked).map(i=>i.dataset.ins)); if(!canRes(st)||isChegadas()) return;
@@ -3801,6 +3823,9 @@ document.addEventListener('change', ev=>{
   const t=ev.target;
   if((t.id==='photoIn'||t.id==='photoCam')&&t.files?.[0]){ readPhoto(t.files[0]); return; }
   if(t.dataset&&t.dataset.cartaz&&t.files?.[0]){ cartazEnviar(stage(V.stage),t.files[0]); return; }
+  if(t.dataset&&t.dataset.adoc) ADOC[t.dataset.adoc]=t.value;
+  if(t.dataset&&t.dataset.adocnew&&t.files?.[0]){ document.querySelectorAll('[data-adoc]').forEach(i=>{ ADOC[i.dataset.adoc]=i.value; }); docOfEnviar(ADOC.stage?stage(ADOC.stage):null,t.files[0],{type:ADOC.type,title:ADOC.title.trim()}); return; }
+  if(t.dataset&&t.dataset.adocrep&&t.files?.[0]){ const d=(S.docs||[]).find(x=>x.id===t.dataset.adocrep); if(d) docOfEnviar(d.stage?stage(d.stage):null,t.files[0],{replaceId:d.id}); return; }
   if(t.dataset&&t.dataset.docnew&&t.files?.[0]){ const st=stage(V.stage); const f=JURI.docf||{}; docOfEnviar(st,t.files[0],{type:f.type||(!isAdmin()&&!isJuizDe(st)?'Anúncio de Regata':docsEtapa(st).some(d=>d.type==='Instruções de Regata')?'Aditamento':'Instruções de Regata'),title:f.title||''}); return; }
   if(t.dataset&&t.dataset.docrep&&t.files?.[0]){ docOfEnviar(stage(V.stage),t.files[0],{replaceId:t.dataset.docrep}); return; }
   if(t.dataset.usr&&t.dataset.f==='ac'){ usrAcMudou(t); return; }

@@ -61,6 +61,7 @@ nav a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visibl
 .cartaz{position:absolute;z-index:1;right:12px;top:12px;width:142px;padding:0;border:0;background:none;box-shadow:none;cursor:zoom-in;line-height:0;min-height:0;text-align:right}
 .cartaz img{max-width:100%;max-height:202px;border-radius:7px;box-shadow:0 1px 6px rgba(0,0,0,.35);transition:transform .15s}.cartaz:hover img{transform:scale(1.03)}.cartaz:focus-visible{outline:3px solid var(--flag);outline-offset:3px;border-radius:7px}
 .cartaz.fl{position:static;flex:0 0 auto;width:auto}.cartaz.fl img{max-width:150px;max-height:150px}.sh-lado{display:flex;gap:18px;align-items:center;flex:0 0 auto}
+.cartazed,.fotosed{margin-bottom:18px}.fotosbt{display:inline-flex;align-items:center;text-decoration:none;color:var(--sea2)}.stagecx{align-content:stretch;grid-template-rows:1fr auto}.fotoslk{justify-self:start;display:inline-flex;align-items:center;min-height:40px;margin-top:6px;padding:0 14px;background:var(--soft);border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;text-decoration:none;color:var(--sea2)}.fotoslk:hover,.fotosbt:hover{text-decoration:underline}
 .cartazln{display:flex;gap:18px;align-items:flex-start}.cartazln>div{flex:1;min-width:0}
 .cartazcx{position:fixed;inset:0;z-index:1000;background:rgba(3,20,11,.93);display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;cursor:zoom-out}
 .cartazcx .cb{display:flex;gap:10px;align-self:flex-end;flex:0 0 auto}.cartazcx img{flex:1 1 auto;min-height:0;max-width:100%;object-fit:contain;cursor:default}
@@ -179,7 +180,7 @@ window.GAS = { modo: 'publico', api: 'https://script.google.com/macros/s/AKfycbw
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261227t';
+  var VERSAO = '20261227u';
   var appUrl = 'app.js?v=' + VERSAO;
   window.APP_NOME = 'Windsurf Nacional'; window.APP_VERSAO = VERSAO;
   var am = document.createElement('script'); am.src = 'app-movel.js?v=' + VERSAO; am.async = false; document.head.appendChild(am);   /* app instalável */
