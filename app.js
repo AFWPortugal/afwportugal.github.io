@@ -1325,6 +1325,49 @@ async function docOfEnviar(st,file,meta){
   catch(e){ V.msg=['err','Não publicado: '+String(e&&e.message||e)]; }
   JURI.docbusy=false; render(); }
 
+/* ---------- Cartaz de cada prova ----------
+   Imagem ou PDF escolhido na página: reduz-se aqui (1600 píxeis e uma miniatura); a grande fica no Drive e a miniatura vem com os dados. Publicam: AFWP e clube organizador. */
+const CARTAZ={busy:false,ok:'',err:''};
+const cartazDe=st=>st&&(S.cartazes||{})[st.id];
+const podeCartaz=st=>!!CAP.code&&(isAdmin()||(V.role==='club'&&ehOrg(st,V.club)));
+const cartazBt=(st,cl)=>{ const c=cartazDe(st); return c&&/^data:image\/jpeg;base64,/.test(c.mini||'')?`<button type="button" class="cartaz${cl||''}" data-act="cartazver" data-id="${esc(st.id)}" aria-label="Ver o cartaz de ${esc(st.name)} em grande"><img src="${esc(c.mini)}" alt=""></button>`:''; };
+function cartazAbrir(st){ const c=cartazDe(st); if(!c||document.getElementById('cartazCx')) return; const id=encodeURIComponent(c.id), foco=document.activeElement, cx=document.createElement('div');
+  cx.id='cartazCx'; cx.className='cartazcx'; cx.setAttribute('role','dialog'); cx.setAttribute('aria-modal','true'); cx.setAttribute('aria-label','Cartaz de '+st.name);
+  cx.innerHTML=`<div class="cb"><a class="btn" href="https://drive.google.com/uc?export=download&id=${id}" target="_blank" rel="noopener">Descarregar</a><button type="button" class="pri">Fechar ✕</button></div><img alt="Cartaz de ${esc(st.name)}" src="${esc(c.mini)}">`;
+  let fechado=false; const im=cx.querySelector('img'), fecha=()=>{ if(fechado) return; fechado=true; window.removeEventListener('popstate',fecha); document.removeEventListener('keydown',tecla,true); document.body.style.overflow=''; cx.remove(); const b=foco&&foco.isConnected?foco:document.querySelector(`[data-act="cartazver"][data-id="${st.id}"]`); if(b) b.focus({preventScroll:true}); };
+  /* «Voltar» do telemóvel fecha o cartaz em vez de sair da página */
+  const sai=()=>{ if(!fechado&&history.state&&history.state.cartaz) history.back(); setTimeout(fecha,0); };
+  const tecla=ev=>{ if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); sai(); } else if(ev.key==='Tab'){ const F=[...cx.querySelectorAll('a,button')]; ev.preventDefault(); F[(F.indexOf(document.activeElement)+(ev.shiftKey?F.length-1:1))%F.length].focus(); } };
+  cx.addEventListener('click',ev=>{ if(!ev.target.closest('a,img')) sai(); }); document.addEventListener('keydown',tecla,true); window.addEventListener('popstate',fecha);
+  document.body.append(cx); document.body.style.overflow='hidden'; history.pushState({cartaz:1},''); cx.querySelector('button').focus({preventScroll:true});
+  /* mostra já a miniatura e troca pela grande quando chegar; se o 1.º endereço do Drive falhar, tenta o 2.º */
+  const U=[`https://lh3.googleusercontent.com/d/${id}=w1600`,`https://drive.google.com/thumbnail?id=${id}&sz=w1600`], tenta=i=>{ if(i>=U.length||fechado) return; const g=new Image(); g.onload=()=>{ im.src=g.src; im.dataset.grande='1'; }; g.onerror=()=>tenta(i+1); g.src=U[i]; }; tenta(0); }
+function cardCartaz(st){ if(!podeCartaz(st)) return ''; const c=cartazDe(st);
+  return `<div class="card cartazed"><h2>Cartaz da prova · ${esc(st.name)}</h2><div class="cartazln">${cartazBt(st,' fl')}<div><p class="note" style="margin-top:0">${c?`Publicado ${esc(quandoTxt(c.at))}${c.by?' por '+esc(c.by):''}. `:''}Aparece na página inicial, no cartão desta prova, e no topo da página da etapa. Quem carregar nele vê-o em grande. Imagem (JPG ou PNG) ou PDF, até 20 MB; do PDF usa-se a 1.ª página.</p>
+   <div class="row"><label class="btn pri" style="cursor:pointer">${CARTAZ.busy?'A publicar…':c?'Trocar o cartaz':'Escolher o cartaz e publicar'}<input type="file" accept="image/*,application/pdf" data-cartaz="1" style="display:none" ${CARTAZ.busy?'disabled':''}></label>${c?`<button class="ghost" data-act="cartazdel" ${CARTAZ.busy?'disabled':''}>Apagar cartaz</button>`:''}</div>
+   ${CARTAZ.err?`<div class="msg err">${esc(CARTAZ.err)}</div>`:CARTAZ.ok?`<div class="msg ok">${esc(CARTAZ.ok)}</div>`:''}</div></div></div>`; }
+async function cartazLer(file){ const b=new Uint8Array(await file.arrayBuffer());
+  if(String.fromCharCode(...b.slice(0,5))==='%PDF-'){
+    if(!window.pdfjsLib) await loadScript(['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js']);
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pg=await (await pdfjsLib.getDocument({data:b}).promise).getPage(1), v0=pg.getViewport({scale:1}), v=pg.getViewport({scale:1600/Math.max(v0.width,v0.height)}), c=document.createElement('canvas'); c.width=Math.round(v.width); c.height=Math.round(v.height);
+    await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise; return c; }
+  const u=URL.createObjectURL(file); try{ const im=new Image(); im.src=u; await im.decode(); return im; } finally{ setTimeout(()=>URL.revokeObjectURL(u),2000); } }
+/* Reduz em metades, para a miniatura não ficar serrilhada; fundo branco para os PNG transparentes */
+function cartazReduz(o,lado,q){ let w=o.naturalWidth||o.width, h=o.naturalHeight||o.height, s=o; const k=Math.min(1,lado/Math.max(w,h)), W=Math.max(1,Math.round(w*k)), H=Math.max(1,Math.round(h*k));
+  for(;;){ const nw=Math.max(W,Math.round(w/2)), nh=Math.max(H,Math.round(h/2)), c=document.createElement('canvas'); c.width=nw; c.height=nh; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,nw,nh); x.imageSmoothingQuality='high'; x.drawImage(s,0,0,nw,nh); s=c; w=nw; h=nh; if(nw===W&&nh===H) return c.toDataURL('image/jpeg',q); } }
+const CARTAZ_ERR={denied:'Só a AFWP e o clube organizador podem mudar o cartaz.',fn:'O servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.',tamanho:'A imagem é demasiado grande.',naoimagem:'O ficheiro não é uma imagem.',etapa:'Esta etapa já não existe.'};
+async function cartazEnviar(st,file){ if(!file||CARTAZ.busy) return; CARTAZ.ok=CARTAZ.err='';
+  if(file.size>20*1048576){ CARTAZ.err='O ficheiro tem mais de 20 MB.'; render(); return; }
+  CARTAZ.busy=true; render();
+  try{ let o; try{ o=await cartazLer(file); }catch(e){ throw new Error('não foi possível abrir este ficheiro. Use JPG, PNG ou PDF.'); }
+    const g=cartazReduz(o,1600,.86), m=cartazReduz(o,420,.74), r=JSON.parse(await gasCall('publicarCartaz',CAP.code||'',st.id,g.split(',')[1],m));
+    if(r.ok){ await recarregarEstado(); CARTAZ.ok='Cartaz publicado. Já aparece na página inicial.'; } else CARTAZ.err='Não publicado: '+(CARTAZ_ERR[r.code]||r.code); }
+  catch(e){ CARTAZ.err='Não publicado: '+String(e&&e.message||e); }
+  CARTAZ.busy=false; render(); }
+function cartazApagar(st){ askConfirm(`Apagar o cartaz de ${st.name}? Deixa de aparecer na página (o ficheiro vai para o lixo do Drive).`,async()=>{ CARTAZ.ok=CARTAZ.err=''; CARTAZ.busy=true; render();
+  try{ const r=JSON.parse(await gasCall('apagarCartaz',CAP.code||'',st.id)); if(r.ok){ await recarregarEstado(); CARTAZ.ok='Cartaz apagado.'; } else CARTAZ.err='Não apagado: '+(CARTAZ_ERR[r.code]||r.code); }catch(e){ CARTAZ.err='Não apagado: '+String(e&&e.message||e); } CARTAZ.busy=false; render(); }); }
+
 /* ---------- Sinais em terra (painel «Sinais da CR» no topo da etapa) ----------
    Lista S.sinais = [{id,stage,at,cod,text,by,fim,cls}] (cls = ids das classes; sem cls = todas). Içar = publicar; arriar = marcar o fim. Publicam: AFWP, clube organizador e membros nomeados da CR (PCR/MCR). */
 const SIN_PRE=[['Delta','Sair para a água.'],['AP','Regatas adiadas. Aguardar em terra.'],['AP sobre nº','Regatas adiadas por 1 hora. Aguardar em terra.'],['AP sobre H','Regatas adiadas. Novos sinais em terra em breve.'],['AP sobre A','Regatas adiadas. Não há mais regatas hoje.'],
@@ -1490,9 +1533,9 @@ document.addEventListener('input', ev=>{ const t=ev.target;
   if(t.dataset&&t.dataset.po){ JURI.of=JURI.of||{}; JURI.of[t.dataset.po]=t.value; if(t.dataset.po==='cls') render(); return; }
   if(t.dataset&&(t.dataset.cf==='velas'||t.dataset.cf==='texto')){ JURI.cf[t.dataset.cf]=t.value; return; }
   if(t.dataset&&t.dataset.ped){ const id=t.dataset.ped; (JURI.edit[id]=JURI.edit[id]||{})[t.dataset.f]=t.value; rascAgendar(id); } });
-function cartaoEtapa(s){ return `<a class="stage" href="#etapas" data-gostage="${s.id}"><b>${pontua(s)?nEtapa(s)+'. ':''}${esc(s.name)}</b>
+function cartaoEtapa(s){ const ct=cartazBt(s); return `<div class="stagecx${ct?' tem':''}">${ct}<a class="stage" href="#etapas" data-gostage="${s.id}"><b>${pontua(s)?nEtapa(s)+'. ':''}${esc(s.name)}</b>
    <div class="meta">${esc(orgTxt(s)||'Clube a definir')}</div><div class="meta">${esc(s.dates||'Datas a definir')}</div>${(L=>L.length?`<div class="clsl">${L.map(([t,n])=>`<div><span>${t}:</span> ${esc(n)}</div>`).join('')}</div>`:'')(clsEtapaTxt(s))}
-   <div class="row" style="margin-top:6px"><span class="badge ${stageStatus(s)}">${esc(stageStatusTxt(s))}</span>${s.prova?'<span class="badge b-par">Outra prova</span>':''}</div><span class="go">${S.races.some(r=>r.stage===s.id)?'Ver classificações →':'Ver etapa →'}</span></a>`; }
+   <div class="row" style="margin-top:6px"><span class="badge ${stageStatus(s)}">${esc(stageStatusTxt(s))}</span>${s.prova?'<span class="badge b-par">Outra prova</span>':''}</div><span class="go">${S.races.some(r=>r.stage===s.id)?'Ver classificações →':'Ver etapa →'}</span></a></div>`; }
 function viewInicio(){
   return `<section class="hero band"><div class="wrap"><h1>${NOME_CAMP} ${esc(S.season)}</h1>
    <p>Classificações publicadas no fim de cada regata, primeiro como provisórias e confirmadas no fim do dia.</p>
@@ -1869,7 +1912,7 @@ function viewEtapas(){
   return `<section class="band"><div class="wrap"><div class="stagehead"><div class="sh-main"><h1>Etapas</h1>
    <div class="tabs" role="group" aria-label="Etapa">${S.stages.filter(pontua).map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${nEtapa(s)}. ${esc(s.name)}</button>`).join('')}</div>
    ${S.stages.some(s=>s.prova)?`<div class="tabs" role="group" aria-label="Outras provas" style="margin-top:-4px"><span class="mute" style="align-self:center;font-size:13px">Outras provas:</span>${S.stages.filter(s=>s.prova).map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${esc(s.name)}</button>`).join('')}</div>`:''}
-   <p class="note">${esc(orgTxt(st))} · ${esc(st.dates||'datas a definir')} · <span class="badge ${stageStatus(st)}">${esc(stageStatusTxt(st))}</span></p></div>${logoBox}</div>${patSiteHtml(st)}
+   <p class="note">${esc(orgTxt(st))} · ${esc(st.dates||'datas a definir')} · <span class="badge ${stageStatus(st)}">${esc(stageStatusTxt(st))}</span></p></div>${cartazBt(st)||logoBox?`<div class="sh-lado">${cartazBt(st,' fl')}${logoBox}</div>`:''}</div>${patSiteHtml(st)}
    ${cardSinais(st)}${podeSinal(st)?`<p style="margin:-6px 0 10px"><button class="sm ghost" data-act="sinir">Gerir sinais (içar, arriar, cancelar) →</button></p>`:''}
    ${(()=>{ if(V.etabStage!==st.id){ V.etabStage=st.id; V.etab=V.etabPedido||etabInicial(st); V.etabPedido=null; } const nv=novosQuadro(st);
      return `<div class="tabs etabs" role="tablist" aria-label="Secções da etapa">${[['class','Classificações'],['quadro','Quadro Oficial de Avisos'+(nv&&V.etab!=='quadro'?` · ${nv} novo${nv>1?'s':''}`:'')],['pedidos','Pedidos']].map(([k,n])=>`<button class="tab" role="tab" data-etab="${k}" aria-pressed="${V.etab===k}">${n}</button>`).join('')}${btnProtestar(st)}</div>`; })()}
@@ -3301,7 +3344,7 @@ function secDocsDaEtapa(filt,semTabs){
   if(!list.some(s=>s.id===V.stage)) V.stage=list[0].id;
   const st=stage(V.stage);
   return `${semTabs?'':`<div class="tabs" role="group" aria-label="Etapa">${list.map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${esc(s.name)}</button>`).join('')}</div>`}
-   <div class="card"><h2>Documentos da etapa · ${esc(st.name)}</h2>${cardDocsEtapa(st)||'<p class="mute">Ainda não há documentos nesta etapa.</p>'}</div>`;
+   ${cardCartaz(st)}<div class="card"><h2>Documentos da etapa · ${esc(st.name)}</h2>${cardDocsEtapa(st)||'<p class="mute">Ainda não há documentos nesta etapa.</p>'}</div>`;
 }
 async function docOpen(id,btn){
   const st=stage(V.stage), w=window.open('','_blank'); const label=btn.textContent; btn.disabled=true; btn.textContent='A abrir…';
@@ -3529,6 +3572,8 @@ document.addEventListener('click', async ev=>{
   if(a==='barco+'||a==='barco-'){ const f=t.dataset.px==='po'?(JURI.of=JURI.of||{}):JURI.form; f.barcos=pedLinhas(f).map(b=>({...b}));
     if(a==='barco+') f.barcos.push({sail:'',cls:''}); else f.barcos.splice(+t.dataset.i,1); render(); return; }
   if(a==='pedofenviar'){ await enviarOficial(); return; }
+  if(a==='cartazver'){ cartazAbrir(stage(t.dataset.id)); return; }
+  if(a==='cartazdel'){ cartazApagar(stage(V.stage)); return; }
   if(a==='diagabrir'){ diagAbrir(); return; }
   if(a==='diagtirar'){ diagTexto(''); JURI.diag=JURI.diagR=null; JURI.aerr=''; render(); return; }
   if(a==='anexoslimpar'){ JURI.anexos=[]; JURI.aerr=''; render(); return; }
@@ -3706,6 +3751,7 @@ document.addEventListener('click', async ev=>{
 document.addEventListener('change', ev=>{
   const t=ev.target;
   if((t.id==='photoIn'||t.id==='photoCam')&&t.files?.[0]){ readPhoto(t.files[0]); return; }
+  if(t.dataset&&t.dataset.cartaz&&t.files?.[0]){ cartazEnviar(stage(V.stage),t.files[0]); return; }
   if(t.dataset&&t.dataset.docnew&&t.files?.[0]){ const st=stage(V.stage); const f=JURI.docf||{}; docOfEnviar(st,t.files[0],{type:f.type||(!isAdmin()&&!isJuizDe(st)?'Anúncio de Regata':docsEtapa(st).some(d=>d.type==='Instruções de Regata')?'Aditamento':'Instruções de Regata'),title:f.title||''}); return; }
   if(t.dataset&&t.dataset.docrep&&t.files?.[0]){ docOfEnviar(stage(V.stage),t.files[0],{replaceId:t.dataset.docrep}); return; }
   if(t.dataset.usr&&t.dataset.f==='ac'){ usrAcMudou(t); return; }
