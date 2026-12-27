@@ -573,10 +573,10 @@ function prazoAuto(stId,clsId,dia){ const rs=S.races.filter(r=>r.stage===stId&&r
 function prazoDe(prz,stId,clsId,dia){ const pz=(prz||{})[stId]||{}; return pz[dia+'|'+clsId]||pz[dia]||prazoAuto(stId,clsId,dia); }
 function prazosHoje(prz,stId){ const dia=hojeISO(), pz=(prz||{})[stId]||{}, man=pz[dia];
   const esp=S.classes.some(c=>pz[dia+'|'+c.id]);
-  if(man&&!esp) return [{txt:'todas as classes',h:man}];
-  return S.classes.map(c=>({txt:c.name,h:prazoDe(prz,stId,c.id,dia)})).filter(x=>x.h); }
+  if(man&&!esp) return [{txt:'todas as classes',h:man,man:true}];
+  return S.classes.map(c=>({txt:c.name,h:prazoDe(prz,stId,c.id,dia),man:!!(pz[dia+'|'+c.id]||man)})).filter(x=>x.h); }
 function prazosTxt(prz,stId){ const L=prazosHoje(prz,stId); if(!L.length) return '';
-  return `<p class="note"><b>Hora limite para protestos hoje:</b> ${L.map(x=>`${esc(x.txt)} até às <b>${esc(x.h)}</b>`).join(' · ')}. <span class="mute">(Hora de chegada do último barco da última regata do dia + ${prazoMin(stId)} min.)</span></p>`; }
+  return `<p class="note"><b>Hora limite para protestos hoje:</b> ${L.map(x=>`${esc(x.txt)} até às <b>${esc(x.h)}</b>`).join(' · ')}. <span class="mute">(${L.every(x=>x.man)?'Hora marcada pela organização.':(L.some(x=>x.man)?'Hora marcada pela organização ou, nas outras classes, hora':'Hora')+' de chegada do último barco da última regata do dia + '+prazoMin(stId)+' min.'})</span></p>`; }
 /* A audiência tem uma hora fixa ou é «a seguir ao protesto n.º X» (aud.apos) */
 const audH=a=>a&&a.apos?'a seguir ao protesto n.º '+a.apos:(a&&a.hora)||'';
 /* Para ordenar: uma audiência «a seguir» fica logo depois daquela que refere */
@@ -791,7 +791,7 @@ function secHoraLimite(stFilt,semTabs){
   if(!sts.some(x=>x.id===V.stage)) V.stage=sts[0].id;
   const st=juriStage(V.stage), pp=(JURI.full.prazos||{})[st.id]||{};
   return `${semTabs||sts.length<2?'':`<div class="tabs" role="group" aria-label="Etapa">${sts.map(x=>`<button class="tab" data-stage="${x.id}" aria-pressed="${x.id===st.id}">${esc(x.name)}</button>`).join('')}</div>`}
-   <div class="card"><h2>Hora limite para protestos · ${esc(st.name)}</h2>${prazosTxt(JURI.full.prazos,st.id)}<p class="note">Automático: hora de chegada do último barco da última regata do dia de cada classe + ${prazoMin(st.id)} min (preenchida no editor da regata). A hora manual abaixo substitui a automática: pode ser só de uma classe ou de todas ao mesmo tempo («Aplicar a todas»).</p>${Object.keys(pp).length?`<p>${Object.keys(pp).sort().map(k=>`${esc(fmtDia(k))} até às <b>${esc(pp[k])}</b>`).join(' · ')}</p>`:'<p class="mute">Sem hora marcada.</p>'}
+   <div class="card"><h2>Hora limite para protestos · ${esc(st.name)}</h2>${prazosTxt(JURI.full.prazos,st.id)}<p class="note">Automático: hora de chegada do último barco da última regata do dia de cada classe + ${prazoMin(st.id)} min (preenchida no editor da regata). A hora manual abaixo substitui a automática: pode ser só de uma classe ou de todas ao mesmo tempo («Aplicar a todas»).</p>${Object.keys(pp).length?`<p>${Object.keys(pp).sort().map(k=>`${esc(fmtDia(k.split('|')[0]))}${k.includes('|')?' · '+esc((cls(k.split('|')[1])||{}).name||k.split('|')[1]):''} até às <b>${esc(pp[k])}</b>`).join(' · ')}</p>`:'<p class="mute">Sem hora marcada.</p>'}
    ${formPrazos(st,pp)}</div><div class="row" style="margin-top:10px"><button class="ghost sm" data-act="pedreload">Atualizar</button></div>`; }
 function cardAvisosWa(st){ const l=podeWa(st.id)?sortedNotices(n=>n.stage===st.id):[];
   return l.length?`<div class="card noticecard"><h2>Avisos publicados · ${esc(st.name)}</h2>${noticeList(l,false)}</div>`:''; }
@@ -813,7 +813,7 @@ function formOficial(st){ const f=JURI.of||{}, v=k=>esc(f[k]||''), por=pedPorDe(
    ${JURI.oferr?`<div class="msg err">${esc(JURI.oferr)}</div>`:''}<div class="row"><button class="pri" data-act="pedofenviar">Registar pedido</button><button class="ghost" data-act="pedof">Cancelar</button></div></div>`; }
 async function enviarOficial(){ const f=barcosEnvio(Object.assign({},JURI.of||{},{stage:V.stage})); JURI.oferr=null;
   try{ const r=JSON.parse(await gasCall('pedidoOficial',CAP.code||'',f));
-    if(r.ok){ JURI.of={}; V.pedOf=false; JURI.full=null; JURI.q=null; V.msg=['ok',`Pedido registado: n.º ${r.n}.`+(r.aviso?` Publicado no Quadro de avisos: «${r.aviso}» (regra 60.3(b)).`:'')+semContactoTxt(r)]; if(r.aviso) recarregarEstado().then(render).catch(()=>{}); }
+    if(r.ok){ JURI.of={}; V.pedOf=false; JURI.full=null; JURI.q=null; V.msg=['ok',`Pedido registado: n.º ${r.n}.`+(r.aviso?` Publicado no Quadro de avisos: «${r.aviso}» (regra 60.2(d)).`:'')+semContactoTxt(r)]; if(r.aviso) recarregarEstado().then(render).catch(()=>{}); }
     else JURI.oferr=r.code==='denied'?'Sem permissão para registar pedidos desta comissão nesta etapa.':r.code==='campos'?'Preencha «Feito por», tipo, classe e a descrição (pelo menos 10 caracteres).':'Não foi possível registar ('+r.code+').'; }
   catch(e){ JURI.oferr='Não foi possível registar: '+String(e&&e.message||e); } render(); }
 /* Apagar de vez um pedido: botão só na conta da AFWP (o servidor, apagarPedido, também recusa a todos os outros) */
