@@ -349,7 +349,7 @@ function secNotices(){ const l=sortedNotices(()=>true);
    <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><select id="nStage">${stOpt}</select><input id="nTitle" placeholder="Título (ex.: Aviso 1 – Alteração às Instruções de Regata)" style="min-width:18em"></div>
    <label class="f" style="margin-top:8px">Texto (opcional)<textarea id="nText" rows="3" style="width:100%"></textarea></label>
    <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><input id="nUrl" placeholder="Link de documento (opcional, https://...)" style="min-width:18em"><button class="pri" data-act="addnotice">Publicar aviso</button></div>
-   ${l.length?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Data</th><th>Etapa</th><th>Título</th><th></th></tr></thead><tbody>${l.map(n=>`<tr><td>${esc(fmtAt(n.at))}</td><td>${esc(n.stage?((stage(n.stage)||{}).name||''):'Geral')}</td><td>${esc(n.title)}</td><td><button class="sm ghost" data-act="rmnotice" data-id="${esc(n.id)}">Apagar</button> ${waAviso(n)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`; }
+   ${l.length?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Data</th><th>Etapa</th><th>Título</th><th></th></tr></thead><tbody>${l.map(n=>`<tr><td>${esc(fmtAt(n.at))}</td><td>${esc(n.stage?((stage(n.stage)||{}).name||''):'Geral')}</td><td>${esc(n.title)}</td><td>${semCom()&&avisoCom(n)?'<span class="mute">das comissões</span>':`<button class="sm ghost" data-act="rmnotice" data-id="${esc(n.id)}">Apagar</button>`} ${waAviso(n)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`; }
 function gasFootLink(){ return CAP.gas&&V.role!=='public'?` · Sessão: ${esc(CAP.me||'')} · <button type="button" class="linkbtn" data-act="gassair">Sair</button><span class="pdfst">${V.pdfStatus?' · '+esc(V.pdfStatus):''}</span>`:''; }
 function loginBox(){ return ''; }
 function viewLogin(){
@@ -493,7 +493,7 @@ function sesGrav(r){ try{ let at=0; try{ at=(JSON.parse(localStorage.getItem('ca
     if(!at||Date.now()-at>SES_H) at=Date.now();
     localStorage.setItem('ca_ses',JSON.stringify({at:at,r:r})); }catch(e){} }
 function sesApagar(){ try{ localStorage.removeItem('ca_ses'); sessionStorage.removeItem('ca_ses'); }catch(e){} }
-function gasSessao(r){ OFPV=null; STF.f=null; STF.ins=null; STF.msg=null; PESO.st=null; PESO.kg=null; V.vista=''; V.minha=false; TR.minha=null; NASC.m=null; ATL.ins=null; setTimeout(loadNasc,0); CAP.user=r.user||''; CAP.code=r.token; CAP.me=r.nome; CAP.etapa=r.etapa||''; CAP.nom=r.nomeacoes||{}; CAP.tcls=r.classes||[]; CAP.ldConta=r.ld||''; CAP.atlEstado=r.estado||''; CAP.ld=(r.tipo==='atleta'&&r.estado&&r.estado!=='ok')?'':(r.ld||''); ATL.conta=null; CONF.c=null; CONF.err=''; setTimeout(loadConf,0); if(r.tipo==='chegadas'){ V.role='chegadas'; V.club=null; V.sec='chegadas'; V.stage=CAP.etapa; } else if(r.tipo==='juiz'){ V.role='juiz'; V.club=null; V.sec='juri'; } else if(r.tipo==='atleta'){ V.role='athlete'; V.club=null; } else if(r.tipo==='treinador'){ V.role='coach'; V.club=r.clube; } else if(r.clube==='AFWP'){ V.role='admin'; V.club='AFWP'; } else { V.role='club'; V.club=r.clube; } }
+function gasSessao(r){ OFPV=null; STF.f=null; STF.ins=null; STF.msg=null; PESO.st=null; PESO.kg=null; V.vista=''; V.minha=false; TR.minha=null; NASC.m=null; ATL.ins=null; setTimeout(loadNasc,0); CAP.user=r.user||''; CAP.code=r.token; CAP.semCom=r.semCom?1:0; CAP.me=r.nome; CAP.etapa=r.etapa||''; CAP.nom=r.nomeacoes||{}; CAP.tcls=r.classes||[]; CAP.ldConta=r.ld||''; CAP.atlEstado=r.estado||''; CAP.ld=(r.tipo==='atleta'&&r.estado&&r.estado!=='ok')?'':(r.ld||''); ATL.conta=null; CONF.c=null; CONF.err=''; setTimeout(loadConf,0); if(r.tipo==='chegadas'){ V.role='chegadas'; V.club=null; V.sec='chegadas'; V.stage=CAP.etapa; } else if(r.tipo==='juiz'){ V.role='juiz'; V.club=null; V.sec='juri'; } else if(r.tipo==='atleta'){ V.role='athlete'; V.club=null; } else if(r.tipo==='treinador'){ V.role='coach'; V.club=r.clube; } else if(r.clube==='AFWP'){ V.role='admin'; V.club='AFWP'; } else { V.role='club'; V.club=r.clube; } }
 /* Datas de nascimento completas: só com sessão iniciada (nascimentos.json na pasta privada do Drive).
    O estado público (estado.json) só tem o ano. Chave: licença desportiva; sem licença, 'id:'+id do inscrito. */
 const NASC={m:null,busy:false};
@@ -818,7 +818,7 @@ function secJuriGest(stFilt,semTabs,com,clubMode){
    ${subHtml}${pend.some(p=>pedGrupo(p.tipo)==='d')?`<h3 style="margin:12px 0 6px;color:#b91c1c">⚠ Desistências por tratar</h3>${pend.filter(p=>pedGrupo(p.tipo)==='d').map(cardPedido).join('')}`:''}
    ${cpOk?(prazosTxt(JURI.full.prazos,st.id)||''):''}
    ${cpOk&&!leitura?cardAlertas(st):''}${semTabs?'':(cpOk&&!leitura?cardOTW(st):'')+(clubMode&&com!=='cp'?'':cardConflitos(st))}
-   ${isAdmin()&&crOk&&!leitura?`<p class="note" style="margin:8px 0"><a href="${esc(location.href.split('#')[0])}#tv-${esc(st.id)}" target="_blank" rel="noopener">Abrir o ecrã para a TV do secretariado ↗</a> (audiências, decisões e avisos a passar sozinhos · só com a sessão da AFWP)</p>`:''}
+   ${semCom()&&clubMode?'<p class="note" style="margin:8px 0">A AFWP consulta os pedidos e responde aos que são para a organização. As decisões são da Comissão de Regatas e da Comissão de Protestos nomeadas para a etapa.</p>':''}${(semCom()?clubMode:isAdmin()&&crOk&&!leitura)?`<p class="note" style="margin:8px 0"><a href="${esc(location.href.split('#')[0])}#tv-${esc(st.id)}" target="_blank" rel="noopener">Abrir o ecrã para a TV do secretariado ↗</a> (audiências, decisões e avisos a passar sozinhos · só com a sessão da AFWP)</p>`:''}
    ${podePedirOficial(st)&&(cpOk||isAdmin())&&!leitura?formOficial(st):''}
    ${JURI.apagOk&&JURI.apagOk.st===st.id?`<div class="msg ok">${esc(JURI.apagOk.txt)}</div>`:''}
    ${!list.length?'<div class="empty">Sem pedidos nesta etapa.</div>':pend.length?cartoes(pend.filter(p=>pedGrupo(p.tipo)!=='d')):'<div class="empty">Nada por tratar.</div>'}
@@ -840,7 +840,7 @@ function cardAvisosWa(st){ const l=podeWa(st.id)?sortedNotices(n=>n.stage===st.i
 const anexosHtml=p=>(p.anexos||[]).length?`<p class="note">Anexos: ${p.anexos.map(x=>`<button class="sm ghost" data-act="docopen" data-id="${esc(x.id)}">📎 ${esc(x.name)}</button>`).join(' ')}</p>`:'';
 /* Pedidos feitos pelos oficiais: protesto/reparação pela CR, júri ou comissão técnica; reabertura pelo júri */
 const PED_POR={cr:'Comissão de regatas',juri:'Comissão de Protestos',ct:'Comissão técnica'};
-function podePedirOficial(st){ return isAdmin()||!!(CAP.nom||{})[st.id]||(V.role==='club'&&ehOrg(st,V.club)); }
+function podePedirOficial(st){ return isTudo()||!!(CAP.nom||{})[st.id]||(V.role==='club'&&ehOrg(st,V.club)); }
 function pedPorDe(st){ if(isAdmin()||orgDe(st)) return Object.keys(PED_POR); return ehCP(st)?['juri']:ehCR(st)?['cr']:[]; }
 function formOficial(st){ const f=JURI.of||{}, v=k=>esc(f[k]||''), por=pedPorDe(st);
   if(por.length===1) (JURI.of=JURI.of||{}).por=por[0]; else if(f.por&&!por.includes(f.por)) f.por='';
@@ -858,15 +858,15 @@ async function enviarOficial(){ const f=barcosEnvio(Object.assign({},JURI.of||{}
     if(r.ok){ JURI.of={}; V.pedOf=false; JURI.full=null; JURI.q=null; V.msg=['ok',`Pedido registado: n.º ${r.n}.`+(r.aviso?` Publicado no Quadro de avisos: «${r.aviso}» (regra 60.2(d)).`:'')+semContactoTxt(r)]; if(r.aviso) recarregarEstado().then(render).catch(()=>{}); }
     else JURI.oferr=r.code==='denied'?'Sem permissão para registar pedidos desta comissão nesta etapa.':r.code==='campos'?'Preencha «Feito por», tipo, classe e a descrição (pelo menos 10 caracteres).':'Não foi possível registar ('+r.code+').'; }
   catch(e){ JURI.oferr='Não foi possível registar: '+String(e&&e.message||e); } render(); }
-/* Apagar de vez um pedido: botão só na conta da AFWP (o servidor, apagarPedido, também recusa a todos os outros) */
-const btnApagar = p => { if(!isAdmin()||!p.podeDecidir) return ''; const x=(JURI.apag||{})[p.id];
+/* Apagar de vez um pedido: botão só na conta do administrador principal (o servidor, apagarPedido, também recusa a todos os outros) */
+const btnApagar = p => { if(!isTudo()||!p.podeDecidir) return ''; const x=(JURI.apag||{})[p.id];
   return `<div class="row" style="margin-top:12px;justify-content:flex-end">${x&&x!=='busy'?`<span class="bad">${esc(x)}</span>`:''}<button class="sm ghost" style="color:#b91c1c" data-act="pedapagar" data-id="${p.id}" ${x==='busy'?'disabled':''}>${x==='busy'?'A apagar…':'Apagar pedido'}</button></div>`; };
 function apagarPed(id){ const p=((JURI.full&&JURI.full.pedidos)||[]).find(x=>x.id===id); if(!p) return;
   askConfirm(`Apagar de vez o pedido n.º ${p.n} (${PED_TIPO[p.tipo]||p.tipo}, vela ${p.de&&p.de.sail||p.de&&p.de.name||'—'})? Saem também os avisos que publicou e é reposto o que tenha mudado nas classificações. Não se pode anular.`,async()=>{
     const st=p.stage; JURI.apag=JURI.apag||{}; JURI.apag[id]='busy'; JURI.apagOk=null; render();
     try{ const r=JSON.parse(await gasCall('apagarPedido',CAP.code||'',id));
       if(r.ok){ delete JURI.apag[id]; await recarregarEstado(); JURI.full=null; JURI.q=null; JURI.apagOk={st,txt:`Pedido n.º ${r.n} apagado.${r.avisos?' Avisos retirados: '+r.avisos+'.':''}${r.reposto?' Classificações repostas.':''}`}; }
-      else JURI.apag[id]=r.code==='fn'?'O servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.':r.code==='denied'?'Só a AFWP pode apagar pedidos.':r.code==='naoexiste'?'Este pedido já não existe: carregue em «Atualizar».':'Não foi possível apagar ('+r.code+').'; }
+      else JURI.apag[id]=r.code==='fn'?'O servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.':r.code==='denied'?'Só o administrador principal pode apagar pedidos.':r.code==='naoexiste'?'Este pedido já não existe: carregue em «Atualizar».':'Não foi possível apagar ('+r.code+').'; }
     catch(e){ JURI.apag[id]='Não foi possível apagar: '+String(e&&e.message||e); }
     render(); }); }
 function cardPedidoCR(p){ const ed=p.podeDecidir, g=pedGrupo(p.tipo), c=p.contacto, v=k=>esc(pedVal(p,k));
@@ -1182,8 +1182,8 @@ setInterval(()=>{ if(!CAP.code) return; Object.keys(JURI.mine).forEach(id=>{ gas
 function conflitosPed(p){ const C=((JURI.full&&JURI.full.conf)||{})[p.stage]||{}, velas=[p.de&&p.de.sail,...(p.contra||[]).map(x=>x.sail)].filter(Boolean).map(String);
   return Object.values(C).filter(d=>!d.nenhum).map(d=>{ const v=(d.velas||[]).filter(x=>velas.includes(String(x)));
     return v.length?`${d.nome} (${d.cargo}) — ${v.map(x=>'vela '+x).join(', ')}`:''; }).filter(Boolean); }
-function cardConflitos(st){ const C=((JURI.full&&JURI.full.conf)||{})[st.id]||{}, eu=C[CAP.user], pode=isAdmin()||isJuizDe(st), L=Object.entries(C);
-  if(!(pode||orgDe(st))) return '';
+function cardConflitos(st){ const C=((JURI.full&&JURI.full.conf)||{})[st.id]||{}, eu=C[CAP.user], pode=isTudo()||isJuizDe(st), L=Object.entries(C);
+  if(!(pode||isAdmin()||orgDe(st))) return '';
   if(!JURI.cf||JURI.cf.stage!==st.id) JURI.cf={stage:st.id,nenhum:eu?!!eu.nenhum:false,velas:eu?(eu.velas||[]).join(', '):'',texto:eu?eu.texto||'':''};
   const f=JURI.cf, linha=d=>d.nenhum?'Sem conflitos de interesse':[(d.velas||[]).length?'velas '+d.velas.join(', '):'',d.texto].filter(Boolean).map(esc).join(' · ');
   return `<div class="card"><h2>Conflitos de interesse · ${esc(st.name)}</h2>
@@ -1303,7 +1303,7 @@ function otwTabela(list,todos,comApagar){ const L=list.slice().sort((a,b)=>otwKe
       :`<td>${x.cumpriu?OTW_CUMP[x.cumpriu]:'—'}</td><td>${x.code?esc(x.code):'—'}${otwEstadoTxt(x)}</td>`}${comApagar?`<td><button class="sm ghost" data-act="otwdel" data-id="${esc(x.id)}">Apagar</button></td>`:''}</tr>`; }).join('')}</tbody></table></div>`; }
 function otwPublico(st){ const todos=(JURI.q&&JURI.q.otw)||[], L=todos.filter(x=>x.stage===st.id); if(!L.length) return '';
   return `<h3 style="margin-top:14px">Penalizações na água (Apêndice P)</h3><p class="note">Penalizações dadas pelos juízes na água. A coluna «Penalização» conta, por vela, as penalizações nesta etapa.</p>${otwTabela(L,todos,false)}`; }
-function cardOTW(st){ if(!(isAdmin()||ehCP(st))) return ''; const todos=(JURI.full&&JURI.full.otw)||[], L=todos.filter(x=>x.stage===st.id), f=JURI.otwf||{}, v=k=>esc(f[k]||'');
+function cardOTW(st){ if(!(isTudo()||ehCP(st))) return ''; const todos=(JURI.full&&JURI.full.otw)||[], L=todos.filter(x=>x.stage===st.id), f=JURI.otwf||{}, v=k=>esc(f[k]||'');
   const hoje=L.filter(x=>x.dia===hojeISO());
   return `<div class="card"><h2>Penalizações na água (Apêndice P) · ${esc(st.name)}</h2><p class="note">Registe cada penalização dada na água. Fica logo no quadro público e no ecrã da TV, com a contagem por vela (1.ª, 2.ª, 3.ª…) nesta etapa.</p>
    <div class="grid2"><label class="fld"><span>Dia</span><input type="date" data-otw="dia" value="${esc(f.dia||hojeISO())}"></label>
@@ -1345,7 +1345,7 @@ const docAbre=d=>d.ext?'Abrir ↗':'Abrir PDF ↗';
 function docsEtapa(st){ return (S.docs||[]).filter(d=>d.stage===st.id&&okUrl(d.url)&&(d.fileId||DOC_OF.includes(d.type)))
   .sort((a,b)=>(DOC_OF.indexOf(a.type)+1||99)-(DOC_OF.indexOf(b.type)+1||99)||(a.n||0)-(b.n||0)||String(a.at||'').localeCompare(String(b.at||''))); }
 function quandoTxt(iso){ if(!iso) return ''; const d=new Date(iso); return isNaN(d)?'':d.toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
-function cardDocsEtapa(st){ const L=docsEtapa(st), pode=podeDocEtapa(st), f=JURI.docf||{}, semIR=!isAdmin()&&!isJuizDe(st), reservado=t=>semIR&&(t==='Instruções de Regata'||t==='Aditamento'), TIPOS=DOC_OF.filter(t=>!reservado(t));
+function cardDocsEtapa(st){ const L=docsEtapa(st), pode=podeDocEtapa(st), f=JURI.docf||{}, semIR=!isTudo()&&!isJuizDe(st), reservado=t=>semIR&&docCR(t), TIPOS=DOC_OF.filter(t=>!reservado(t));
   if(!L.length&&!pode) return '';
   const novo=d=>d.at&&(Date.now()-new Date(d.at).getTime())<864e5;
   const temIR=L.some(d=>d.type==='Instruções de Regata');
@@ -1356,7 +1356,7 @@ function cardDocsEtapa(st){ const L=docsEtapa(st), pode=podeDocEtapa(st), f=JURI
      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><select data-docf="type">${TIPOS.map(t=>`<option ${((f.type||(temIR?'Aditamento':'Instruções de Regata'))===t)?'selected':''}>${t}</option>`).join('')}</select>
       <input data-docf="title" value="${esc(f.title||'')}" placeholder="Título (opcional)" style="min-width:14em">
       <label class="btn pri" style="cursor:pointer">${JURI.docbusy?'A carregar…':'Escolher ficheiro e publicar'}<input type="file" accept="${DOC_ACC}" data-docnew="1" style="display:none" ${JURI.docbusy?'disabled':''}></label></div>
-     <p class="note">O ficheiro sai do seu computador ou telemóvel e a página guarda-o. O Anúncio, as Instruções e os aditamentos têm de ser PDF; os outros podem ser PDF, imagem (JPG ou PNG), Word ou Excel. Até 15 MB. Fica público logo que é carregado, com a data e a hora. Os aditamentos são numerados sozinhos. ${semIR?'As Instruções de Regata e os aditamentos preparam-se no separador «Instruções de Regata» e são aprovados pela AFWP ou pelo PCR.':temIR?'Para corrigir as IR use «Substituir».':''}</p></details>`:''}</div>`; }
+     <p class="note">O ficheiro sai do seu computador ou telemóvel e a página guarda-o. O Anúncio, as Instruções e os aditamentos têm de ser PDF; os outros podem ser PDF, imagem (JPG ou PNG), Word ou Excel. Até 15 MB. Fica público logo que é carregado, com a data e a hora. Os aditamentos são numerados sozinhos. ${semIR?'As Instruções de Regata e os aditamentos preparam-se em «Anúncio e Instruções» e são da Comissão de Regatas: quem aprova é o PCR da etapa.':temIR?'Para corrigir as IR use «Substituir».':''}</p></details>`:''}</div>`; }
 async function docOfEnviar(st,file,meta){
   if(!file||JURI.docbusy) return; const tipoD=meta.replaceId?((S.docs||[]).find(d=>d.id===meta.replaceId)||{}).type:meta.type, soPdf=DOC_SOPDF.includes(tipoD);
   if(!(soPdf?/\.pdf$/i:/\.(pdf|jpe?g|png|docx|xlsx)$/i).test(file.name)){ V.msg=['err',soPdf?`${tipoD}: tem de ser um ficheiro PDF.`:'Formato não aceite. Use PDF, JPG, PNG, Word (.docx) ou Excel (.xlsx).']; render(); return; }
@@ -1366,7 +1366,7 @@ async function docOfEnviar(st,file,meta){
   try{ const b64=u8b64(new Uint8Array(await file.arrayBuffer()));
     const r=JSON.parse(await gasCall('publicarDocEtapa',CAP.code||'',st?st.id:'',meta,b64));
     if(r.ok){ JURI.docf={}; ADOC.title=''; await recarregarEstado(); V.msg=['ok',`Publicado: ${r.doc.type}${r.doc.n?' n.º '+r.doc.n:''} · ${r.doc.title}.`]; }
-    else V.msg=['err',r.code==='denied'?'Só o clube organizador, os juízes nomeados para esta etapa e a AFWP podem publicar.':r.code==='aprovacao'?'As Instruções de Regata e os aditamentos publicam-se no separador «Instruções de Regata», com aprovação da AFWP ou do PCR.':r.code==='naopdf'?'Este tipo de documento tem de ser PDF.':r.code==='formato'?'O conteúdo do ficheiro não corresponde a PDF, JPG, PNG, Word (.docx) ou Excel (.xlsx).':!st&&r.code==='etapa'?'O servidor ainda não aceita documentos gerais: falta fazer «Implementar» no Apps Script.':'Não publicado ('+r.code+').']; }
+    else V.msg=['err',r.code==='denied'?'Só o clube organizador, os juízes nomeados para esta etapa e a AFWP podem publicar.':r.code==='aprovacao'?'As Instruções de Regata e os aditamentos publicam-se no separador «Instruções de Regata», com aprovação do PCR da etapa.':r.code==='naopdf'?'Este tipo de documento tem de ser PDF.':r.code==='formato'?'O conteúdo do ficheiro não corresponde a PDF, JPG, PNG, Word (.docx) ou Excel (.xlsx).':!st&&r.code==='etapa'?'O servidor ainda não aceita documentos gerais: falta fazer «Implementar» no Apps Script.':'Não publicado ('+r.code+').']; }
   catch(e){ V.msg=['err','Não publicado: '+String(e&&e.message||e)]; }
   JURI.docbusy=false; render(); }
 
@@ -2009,6 +2009,11 @@ function viewHistorico(){
 
 /* ---------- área reservada ---------- */
 const isAdmin = () => V.role==='admin';
+/* Contas da AFWP, menos a do administrador principal: Administração e o que um clube organizador pode, em todas as etapas; sem os acessos da CR e da CP (o servidor impõe o mesmo) */
+const semCom = () => isAdmin()&&!!CAP.semCom;
+const isTudo = () => isAdmin()&&!CAP.semCom;
+const avisoCom = n => /^n([jid]p[0-9a-f]{10}|(ir|av)[0-9a-f]{10}|irh.+)$/.test(String(n.id||''));
+const docCR = t => t==='Instruções de Regata'||t==='Aditamento';
 const canStage = st => isAdmin() || (V.role==='club' && ehOrg(st,V.club));
 const isChegadas = () => V.role==='chegadas';
 const canRes = st => canStage(st) || ehCR(st) || (isChegadas() && st.id===CAP.etapa); // chegadas: AFWP, clube organizador e Comissão de Regatas da etapa
@@ -2059,6 +2064,7 @@ function viewClubes(){
     const rowsAdm=[['Administração',[['admin','Acessos'],['adm_cal','Calendário e regras'],['adm_cls','Classes e categorias'],['adm_docs','Documentos e PDFs'],['adm_avisos','Quadro de avisos'],...(g?[['users','Utilizadores'],['adm_epoca','Fechar época']]:[])]]];
     grupos=[['clubes','Clubes','inscritos',rowsClube],['cr','Comissão de Regatas',g?'cr_ped':'cr_chegadas',linhasCom('cr_',true,false,true)],
       ...(g?[['cp','Comissão de Protestos','cp_ped',linhasCom('cp_',false,true,true)]]:[]),['adm','Administração','admin',rowsAdm]];
+    if(semCom()) grupos=grupos.filter(([k])=>k!=='cr'&&k!=='cp');
     if(temAtleta()) grupos.push(['eu','Eu, atleta','eu',[['Eu, atleta',[['eu','Eu, atleta']]]]]);
     const temK=([,,,r])=>r.some(([,l])=>l.some(([k])=>k===V.sec));
     if(!grupos.some(temK)) V.sec='admin';
@@ -2954,7 +2960,7 @@ const ADOC={type:'Regulamento',title:'',stage:''};
 function secDocs(){
   const docs=S.docs||[], tipos=DOCTYPES.map(t=>`<option ${ADOC.type===t?'selected':''}>${t}</option>`).join('');
   return `<div class="card docsadm" style="margin-top:18px"><h2>Documentos técnicos</h2><p class="note">Escolha o ficheiro no computador ou no telemóvel: a página guarda-o e publica-o no separador «Documentos». Não é preciso ter acesso ao Drive.</p>
-   ${docs.length?`<div class="scroll"><table><thead><tr><th>Tipo</th><th>Título</th><th>Etapa</th><th>Ficheiro</th><th></th></tr></thead><tbody>${docs.map(d=>`<tr><td>${esc(d.type)}${d.n?' n.º '+d.n:''}</td><td>${esc(d.title)}</td><td>${esc(d.stage?(stage(d.stage)||{}).name||'':'Geral')}</td><td>${okUrl(d.url)?`<a href="${esc(d.url)}" target="_blank" rel="noopener">abrir ↗</a>`:'—'}${d.fileId?'':'<div class="mute">link antigo</div>'}</td><td style="white-space:nowrap">${d.fileId?`<label class="btn sm ghost" style="cursor:pointer">Substituir<input type="file" accept="${docAcc(d.type)}" data-adocrep="${esc(d.id)}" style="display:none" ${JURI.docbusy?'disabled':''}></label> <button class="sm ghost" data-act="docofdel" data-id="${esc(d.id)}">Apagar</button>`:`<button class="sm ghost" data-act="rmdoc" data-id="${esc(d.id)}">Apagar</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Ainda não há documentos.</p>'}
+   ${docs.length?`<div class="scroll"><table><thead><tr><th>Tipo</th><th>Título</th><th>Etapa</th><th>Ficheiro</th><th></th></tr></thead><tbody>${docs.map(d=>`<tr><td>${esc(d.type)}${d.n?' n.º '+d.n:''}</td><td>${esc(d.title)}</td><td>${esc(d.stage?(stage(d.stage)||{}).name||'':'Geral')}</td><td>${okUrl(d.url)?`<a href="${esc(d.url)}" target="_blank" rel="noopener">abrir ↗</a>`:'—'}${d.fileId?'':'<div class="mute">link antigo</div>'}</td><td style="white-space:nowrap">${semCom()&&docCR(d.type)?'<span class="mute">da Comissão de Regatas</span>':d.fileId?`<label class="btn sm ghost" style="cursor:pointer">Substituir<input type="file" accept="${docAcc(d.type)}" data-adocrep="${esc(d.id)}" style="display:none" ${JURI.docbusy?'disabled':''}></label> <button class="sm ghost" data-act="docofdel" data-id="${esc(d.id)}">Apagar</button>`:`<button class="sm ghost" data-act="rmdoc" data-id="${esc(d.id)}">Apagar</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Ainda não há documentos.</p>'}
    <h3 style="margin-top:14px">Novo documento</h3><div class="row" style="flex-wrap:wrap;gap:8px"><select data-adoc="type" aria-label="Tipo">${tipos}</select><select data-adoc="stage" aria-label="Etapa"><option value="">Geral (toda a época)</option>${S.stages.map(st=>`<option value="${st.id}" ${ADOC.stage===st.id?'selected':''}>${esc(nomeEtapa(st))}</option>`).join('')}</select><input data-adoc="title" value="${esc(ADOC.title)}" placeholder="Título (opcional)" style="min-width:16em"><label class="btn pri" style="cursor:pointer">${JURI.docbusy?'A carregar…':'Escolher ficheiro e publicar'}<input type="file" accept="${DOC_ACC}" data-adocnew="1" style="display:none" ${JURI.docbusy?'disabled':''}></label></div>
    <p class="note">PDF, imagem (JPG ou PNG), Word ou Excel, até 15 MB. O Anúncio, as Instruções e os aditamentos têm de ser PDF. Fica público logo que é carregado.</p></div>`;
 }
@@ -3309,6 +3315,7 @@ async function saveGas(){ const pn=nascPend().map(e=>({k:nascKey(e),d:e._nasc}))
       if(r.ok){ S.rev=r.rev; DIRTY=false; PEND={}; nascPend().forEach(e=>{ delete e._nasc; }); BASE_TXT=JSON.stringify(Object.assign(JSON.parse(txt),{rev:r.rev})); V.msg=['ok','Gravado. Já está visível na página pública.']; if(r.otw){ await recarregarEstado(); V.msg=['ok','Gravado. As penalizações na água foram aplicadas a esta classificação.']; } render(); agendarPdfs(); if(pn.length) await saveNasc(pn); return true; }
       if(r.code==='busy'){ await new Promise(ok=>setTimeout(ok,1500+tent*1500)); continue; }
       if(r.code==='idade'){ V.msg=['err',idadeMsg(r.nomes||[])]; render(); return false; }
+      if(r.code==='comissao'){ V.msg=['err','Nada foi gravado: esta alteração mexe numa decisão da Comissão de Protestos, num aviso das comissões ou nas Instruções publicadas, que a AFWP não pode alterar. Atualize a página e repita o resto.']; render(); return false; }
       if(r.code==='foil'){ V.msg=['err',foilMsg(r.nomes||[])]; render(); return false; }
       if(r.code!=='conflict'){ V.msg=['err', r.code==='denied'?'A sessão expirou ou não tem permissão. Saia e entre outra vez.':r.code==='modal'?'Esta conta não pode alterar esta página: nada foi gravado.':'Não foi possível gravar ('+r.code+').']; render(); return false; }
       // Outra pessoa gravou entretanto: vai buscar o estado atual, junta as duas alterações e grava outra vez.
@@ -3641,7 +3648,7 @@ document.addEventListener('click', async ev=>{
     await sinIcar(st,q,[]); return; }
   if(a==='sinsim'||a==='sinnao'){ const st=stage(V.stage), q=SIN.q; if(!st||!q||q.stage!==st.id) return; await sinIcar(st,q,a==='sinsim'?sinChoques(st,q.cod,q.alvo).map(o=>o.x.id):[]); return; }
   if(a==='sincancela'){ SIN.q=null; render(); return; }
-  if(a==='sinir'){ V.sec=isAdmin()?'cr_sinais':'sinais'; V.msg=null; V.editor=null; location.hash='#clubes'; return; }
+  if(a==='sinir'){ V.sec=isTudo()?'cr_sinais':'sinais'; V.msg=null; V.editor=null; location.hash='#clubes'; return; }
   if(a==='sinimg'){ const st=stage(V.stage); if(st) await sinPartilharImagem(st); return; }
   if(a==='sinanular'){ const st=stage(V.stage); if(!st) return; const id=t.dataset.id; askConfirm('Cancelar este sinal? Use só se foi engano: deixa de aparecer ao público.',async()=>{ await sinCall('anularSinal',st.id,id); }); return; }
   if(a==='sinarriar'){ const st=stage(V.stage); if(!st) return; await sinCall('arriarSinal',st.id,t.dataset.id); return; }
@@ -3874,7 +3881,7 @@ document.addEventListener('click', async ev=>{
   if(a==='saveadmin'){ readCal(); if(pontMal()) return; await save('Calendário atualizado'); return; }
   if(/^rk(cls|criar|editar|apagar|regras|dec|ped|pdel|pcancel|prm|padd|pgravar|ofreload|ofadd|ofrm)$/.test(a)){ await rkAccao(a,t); return; }
   if(['provacls','delstage','nvadd','nvrm','nvsave','nvcancel'].includes(a)){ if(isAdmin()) await nvAccao(a,t); return; }
-  if(a==='restore'){ const d=readDraft(); if(d?.race){ openEditor(d.race); V.sec=isAdmin()?'cr_chegadas':'chegadas'; V.stage=d.race.stage; V.cls=d.race.cls; } render(); return; }
+  if(a==='restore'){ const d=readDraft(); if(d?.race){ openEditor(d.race); V.sec=isTudo()?'cr_chegadas':'chegadas'; V.stage=d.race.stage; V.cls=d.race.cls; } render(); return; }
   if(a==='dropdraft'){ clearDraft(); render(); return; }
   if(a==='dlgok'){ const f=V.pendingConfirm; V.pendingConfirm=null; closeDlg(); if(f) await f(); return; }
   if(a==='dlgno'){ V.pendingConfirm=null; closeDlg(); return; }
@@ -3886,7 +3893,7 @@ document.addEventListener('change', ev=>{
   if(t.dataset&&t.dataset.adoc) ADOC[t.dataset.adoc]=t.value;
   if(t.dataset&&t.dataset.adocnew&&t.files?.[0]){ document.querySelectorAll('[data-adoc]').forEach(i=>{ ADOC[i.dataset.adoc]=i.value; }); docOfEnviar(ADOC.stage?stage(ADOC.stage):null,t.files[0],{type:ADOC.type,title:ADOC.title.trim()}); return; }
   if(t.dataset&&t.dataset.adocrep&&t.files?.[0]){ const d=(S.docs||[]).find(x=>x.id===t.dataset.adocrep); if(d) docOfEnviar(d.stage?stage(d.stage):null,t.files[0],{replaceId:d.id}); return; }
-  if(t.dataset&&t.dataset.docnew&&t.files?.[0]){ const st=stage(V.stage); const f=JURI.docf||{}; docOfEnviar(st,t.files[0],{type:f.type||(!isAdmin()&&!isJuizDe(st)?'Anúncio de Regata':docsEtapa(st).some(d=>d.type==='Instruções de Regata')?'Aditamento':'Instruções de Regata'),title:f.title||''}); return; }
+  if(t.dataset&&t.dataset.docnew&&t.files?.[0]){ const st=stage(V.stage); const f=JURI.docf||{}; docOfEnviar(st,t.files[0],{type:f.type||(!isTudo()&&!isJuizDe(st)?'Anúncio de Regata':docsEtapa(st).some(d=>d.type==='Instruções de Regata')?'Aditamento':'Instruções de Regata'),title:f.title||''}); return; }
   if(t.dataset&&t.dataset.docrep&&t.files?.[0]){ docOfEnviar(stage(V.stage),t.files[0],{replaceId:t.dataset.docrep}); return; }
   if(t.dataset.usr&&t.dataset.f==='ac'){ usrAcMudou(t); return; }
   if(t.dataset.edld!=null&&V.editor){ V.editor.ld=t.checked; stash({race:editorToRace(V.editor,true)}); return; }
@@ -3914,7 +3921,7 @@ function closeDlg(){ $('#dlg')?.remove(); }
    Dois documentos com a mesma máquina: k='adr' (Anúncio) e k='ir' (Instruções). Os mesmos campos dão o texto em português e em inglês,
    que saem sempre juntos no mesmo PDF. As Instruções são o Suplemento ao Apêndice S das RRV (IR Padrão da FPV desde 2025).
    O que já está decidido na página (classes, categorias, descartes, longa distância, frota conjunta) não se escreve aqui: vem em d.auto.
-   Circuito: rascunho → submetido → publicado (AFWP ou PCR), ou devolvido com o motivo. As Instruções publicadas mudam por aditamento
+   Circuito: rascunho → submetido → publicado (Anúncio: AFWP ou PCR; Instruções: PCR ou administrador principal), ou devolvido com o motivo. As Instruções publicadas mudam por aditamento
    numerado, sem aprovação; o Anúncio publicado muda por versão nova, com aprovação. */
 const IR={m:{}}, ADR={m:{}}, DK={ir:IR,adr:ADR};
 const DN={ir:{pt:'Instruções de Regata',en:'Sailing Instructions',as:'as Instruções de Regata',dias:15},adr:{pt:'Anúncio de Regata',en:'Notice of Race',as:'o Anúncio de Regata',dias:60}};
@@ -3922,7 +3929,7 @@ const DN={ir:{pt:'Instruções de Regata',en:'Sailing Instructions',as:'as Instr
 const gereIR=st=>!!CAP.code&&!!st&&(isAdmin()||orgDe(st)||cargoEm(st)==='PCR');
 const podeEditarIR=st=>gereIR(st)||(!!CAP.code&&!!st&&!!cargoEm(st)&&S.docs.some(d=>d.stage===st.id&&d.type==='Instruções de Regata'));
 const irPapel=st=>isAdmin()?'AO':/CR$/.test(cargoEm(st))?'CR':/CP$/.test(cargoEm(st))?'CP':'AO';
-const podeAprovarIR=st=>!!CAP.code&&!!st&&(isAdmin()||cargoEm(st)==='PCR');
+const podeAprovarIR=(st,k)=>!!CAP.code&&!!st&&((k==='ir'?isTudo():isAdmin())||cargoEm(st)==='PCR');
 const podeAviso=st=>!!CAP.code&&!!st&&(isAdmin()||orgDe(st)||!!cargoEm(st));
 const temAvctab=()=>!!CAP.gas&&S.stages.some(podeAviso);
 const temIRtab=()=>!!CAP.gas&&S.stages.some(podeEditarIR);
@@ -4139,7 +4146,7 @@ function dResumo(k,alt,mapa){ const n=alt.filter(a=>/^\d/.test(a.num)).map(a=>a.
   return p.length?'Altera '+p.join(', ').replace(/, ([^,]*)$/,' e $1')+'.':''; }
 const dTemAlt=(k,st,E)=>!E.rec||!E.rec.pub||dAlteracoes(k,E.rec.pub.dados,E.dados,st).length>0||(k==='ir'&&irMapaMudou(E));
 /* clube: submete. AFWP e PCR: publicam logo. Aditamento às IR: publica quem edita, sem aprovação. */
-async function dSubmeter(k,st){ const E=dEstado(k,st.id), falta=dFalta(k,E.dados,st), adit=k==='ir'&&!!(E.rec&&E.rec.pub), logo=adit||podeAprovarIR(st);
+async function dSubmeter(k,st){ const E=dEstado(k,st.id), falta=dFalta(k,E.dados,st), adit=k==='ir'&&!!(E.rec&&E.rec.pub), logo=adit||podeAprovarIR(st,k);
   if(falta.length){ V.msg=['err','Falta preencher: '+falta.join(', ')+'.']; render(); return; }
   if(!dTemAlt(k,st,E)){ V.msg=['err',IR_ERROS.semalteracoes]; render(); return; }
   if(logo){ const v=k==='adr'&&E.rec&&E.rec.pub; askConfirm(adit?`Publicar o Aditamento n.º ${irProxAdit(st)} da etapa ${st.name}? Fica logo público, sem aprovação.`:`Publicar ${DN[k].as} da etapa ${st.name}? Fica logo público, em português e inglês.${v||docsEtapa(st).some(x=>x.type===DN[k].pt)?' Substitui o PDF que já está publicado.':''}`,async()=>{
@@ -4147,7 +4154,7 @@ async function dSubmeter(k,st){ const E=dEstado(k,st.id), falta=dFalta(k,E.dados
       if(k==='ir'&&!adit){ const r=await dPedir(k,st,'Submeter',[E.rec.ver]); if(!r.ok) return; E.rec=r.ir; }
       await dPublicar(k,st,adit); }); return; }
   if((E.dirty||!E.rec||E.rec.estado==='publicado')&&!await dGravar(k,st,true)) return;
-  const r=await dPedir(k,st,'Submeter',[E.rec.ver],'Submetido. Aguarda aprovação da AFWP ou do Presidente da Comissão de Regatas.'); if(r.ok){ E.rec=r[k]; render(); } }
+  const r=await dPedir(k,st,'Submeter',[E.rec.ver],k==='ir'?'Submetido. Aguarda aprovação do Presidente da Comissão de Regatas da etapa.':'Submetido. Aguarda aprovação da AFWP ou do Presidente da Comissão de Regatas.'); if(r.ok){ E.rec=r[k]; render(); } }
 async function dPublicar(k,st,adit,resumo){ const E=dEstado(k,st.id); if(!E.rec) return; V.msg=['warn','A criar o PDF…']; E.busy='pdf'; render();
   try{ await recarregarEstado(); const n=adit?irProxAdit(st):0, d=E.rec.dados, P=E.rec.pub, alt=P?dAlteracoes(k,P.dados,d,st):[], mm=k==='ir'&&irMapaMudou(E), txt=resumo||dResumo(k,alt,mm);
     const op={assina:CAP.me||'',cargo:isAdmin()?'AFWP':CARGOS[cargoEm(st)]||'Clube organizador'};
@@ -4347,7 +4354,7 @@ function secIR(filt,soIR){
   if(!E.lido){ dLer(k,st); return tabs+'<p class="mute">A carregar…</p>'; }
   if(E.err) return tabs+`<div data-doc="${k}"><div class="msg err">${esc(E.err)}</div><button class="sm" data-act="ddrecarregar">Recarregar</button></div>`;
   if(!g&&!(E.rec&&E.rec.pub)) return tabs+'<div class="empty">Pode preparar aditamentos depois de as Instruções de Regata desta etapa serem publicadas pelo editor.</div>';
-  const rec=E.rec, estado=rec?rec.estado:'', fechado=estado==='submetido', pub=rec&&rec.pub, d=fechado?E.dados:dSync(st,E.dados), dis=fechado||E.busy?'disabled':'', adit=k==='ir'&&!!pub, aprova=podeAprovarIR(st), K=d.auto.cls;
+  const rec=E.rec, estado=rec?rec.estado:'', fechado=estado==='submetido', pub=rec&&rec.pub, d=fechado?E.dados:dSync(st,E.dados), dis=fechado||E.busy?'disabled':'', adit=k==='ir'&&!!pub, aprova=podeAprovarIR(st,k), K=d.auto.cls;
   const inp=(c,l,x='')=>`<label class="fld"><span>${l}</span><input data-d="${c}" value="${esc(d[c]==null?'':d[c])}" ${x} ${dis}></label>`, area=(c,l,r,ph='')=>`<label class="fld"><span>${l}</span><textarea data-d="${c}" rows="${r}" placeholder="${esc(ph)}" ${dis}>${esc(d[c]||'')}</textarea></label>`;
   const cx=(c,l)=>`<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-d="${c}" ${d[c]?'checked':''} ${dis} style="width:20px;height:20px;min-height:0;flex:none"><span>${l}</span></label>`, sel=(c,v,O,l)=>`<select data-d="${c}" aria-label="${esc(l)}" ${dis} style="${/^k\./.test(c)?'max-width:14em':''}">${O.map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
   const fsel=(c,l,O)=>`<label class="fld"><span>${l}</span>${sel(c,d[c],O,l)}</label>`, num='type="number" min="0" inputmode="numeric" style="max-width:8em"', dup=(c,l,r)=>`<div class="grid2">${area(c,l+' (português)',r)}${area(c+'En',l+' (inglês)',r)}</div>`;
@@ -4386,7 +4393,7 @@ function secIR(filt,soIR){
     ${!fechado?`<button data-act="ddgravar" ${E.busy?'disabled':''}>Guardar rascunho</button><button class="pri" data-act="ddsubmeter" ${E.busy?'disabled':''}>${adit?'Publicar aditamento':aprova?(pub?'Publicar versão nova':'Publicar'):'Submeter para aprovação'}</button>`:`<button class="ghost" data-act="ddretirar" ${E.busy?'disabled':''}>Retirar o pedido (voltar a editar)</button>`}
     ${pub&&!fechado&&(alt.length||mm||estado!=='publicado')?'<button class="ghost" data-act="dddescartar">Descartar alterações</button>':''}<button class="ghost" data-act="ddrecarregar">Repor a versão gravada</button></div>
     ${fechado&&aprova?`<hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><h3 style="margin-top:0">Aprovação</h3><div class="row"><button class="pri" data-act="ddaprovar" ${E.busy?'disabled':''}>Aprovar e publicar</button></div><label class="fld" style="margin-top:12px"><span>Motivo (obrigatório para devolver)</span><textarea data-dmotivo="1" rows="2">${esc(E.motivo||'')}</textarea></label><button class="warn" data-act="dddevolver" ${E.busy?'disabled':''}>Devolver ao clube</button>`:''}
-    ${fechado&&!aprova?'<p class="note">Aguarda a aprovação da AFWP ou do Presidente da Comissão de Regatas da etapa.</p>':''}</div>`;
+    ${fechado&&!aprova?`<p class="note">Aguarda a aprovação ${k==='ir'?'':'da AFWP ou '}do Presidente da Comissão de Regatas da etapa.</p>`:''}</div>`;
   return tabs+`<div data-doc="${k}">`+cima+(k==='ir'&&!soIR&&!fechado?irHoraCard(st,E):'')+(g&&k==='ir'?patCartao(st):'')+(fechado?'':form)+altBox+acoes+'</div>'; }
 const dDoc=t=>{ const e=t.closest&&t.closest('[data-doc]'), k=e?e.dataset.doc:''; return k?{k,E:DK[k].m[V.stage]}:null; };
 function ddClick(a,t){ if(a==='ddqual'){ V.dk=t.dataset.k; V.msg=null; render(); return; }
