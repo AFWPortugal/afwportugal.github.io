@@ -518,7 +518,8 @@ async function licGravar(k){ if(DIRTY){ LIC.msg=['err','Grave primeiro as outras
   catch(e){ LIC.msg=['err','Sem resposta do servidor. Atualize a página e confirme se ficou gravado.']; }
   LIC.busy=false; render(); }
 const nascKey = e => String(e.ld||'').trim() || 'id:'+e.id;
-const nascOf = e => e&&'_nasc' in e ? e._nasc : NASC.m ? (NASC.m[String(e.ld||'').trim()] || NASC.m['id:'+e.id] || '') : '';
+const nascOf = e => e&&'_nasc' in e ? e._nasc : nascGrav(e);
+const nascGrav = e => NASC.m ? (NASC.m[String(e.ld||'').trim()] || NASC.m['id:'+e.id] || '') : '';
 const fmtData = d => /^\d{4}-\d{2}-\d{2}$/.test(d||'') ? d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4) : '';
 async function loadNasc(){ if(NASC.busy||!CAP.code||V.role==='chegadas') return; NASC.busy=true;
   try{ const r=JSON.parse(await gasCall('nascimentos',CAP.code)); NASC.m=r.ok?(r.nasc||{}):{}; }catch(e){ NASC.m={}; } finally{ NASC.busy=false; render(); } }
@@ -532,8 +533,17 @@ async function savePesos(st,clsId,m){ const nome=cls(clsId).name; V.msg=['warn',
     if(r.ok){ await recarregarEstado(); PESO.kg=null; V.msg=['ok',r.n?`Gravado. ${nome}: média de ${String(r.media).replace('.',',')} kg (${r.n} atleta${r.n>1?'s':''}).`:'Gravado. Ainda não há pesos nesta classe.']; }
     else V.msg=['err',r.code==='peso'?`Os pesos não foram gravados: confirme o de ${(r.nomes||[]).join(', ')} (entre 25 e 200 kg).`:'Os pesos não foram gravados ('+r.code+'). Tente outra vez.']; }
   catch(e){ V.msg=['err','Os pesos não foram gravados: '+String(e&&e.message||e)]; } render(); }
-async function gravaInscritos(txt){ const L=S.entries[V.cls].filter(e=>'_nasc' in e), ch=L.map(e=>({k:nascKey(e),d:e._nasc}));
-  const ok=await save(txt); if(ok){ L.forEach(e=>{ delete e._nasc; }); (S.entries[V.cls]||[]).forEach(e=>{ delete e._nasc; }); if(ch.length) await saveNasc(ch); } return ok; }
+/* Alterações dos «Inscritos» por gravar: ficam em S (as datas completas em e._nasc, que nunca vai para os dados públicos) até à próxima gravação */
+let PEND={}; const ANO0={};
+const nascPend=()=>Object.values(S.entries||{}).flatMap(L=>(L||[]).filter(e=>e&&'_nasc' in e));
+function lerEnt(i){ const c=V.cls, e=(S.entries[c]||[]).find(x=>x.id===i.dataset.ent), f=i.dataset.f; if(!e||i.disabled) return; const antes=JSON.stringify(e);
+  if(f==='cat'){ const on=(e.cats||[]).includes(i.dataset.cat); if(on!==i.checked) e.cats=i.checked?[...(e.cats||[]),i.dataset.cat]:e.cats.filter(k=>k!==i.dataset.cat); }
+  else if(f==='nasc'){ const d=i.value, y=birthYear(d); if(d&&!(y>1900)||d===nascOf(e)) return; if(!(e.id in ANO0)) ANO0[e.id]=e.birth;
+    if(d===nascGrav(e)){ delete e._nasc; if(ANO0[e.id]) e.birth=ANO0[e.id]; else if(d) e.birth=y; else delete e.birth; } else { e._nasc=d; if(d) e.birth=y; else delete e.birth; } }
+  else { const v=f==='name'?i.value.trim().toUpperCase():i.value.trim(); if(v===String(e[f]||'')) return; if(f==='ld'&&!('_nasc' in e)&&nascGrav(e)) e._nasc=nascGrav(e); e[f]=v; }
+  if(JSON.stringify(e)!==antes) PEND[c]=1; }
+document.addEventListener('change',ev=>{ const t=ev.target; if(t&&t.dataset&&t.dataset.ent&&t.closest('.tabinsc')) lerEnt(t); });
+const pendTxt=()=>{ const L=Object.keys(PEND).filter(c=>c!==V.cls&&cls(c)).map(c=>cls(c).name); return L.length?`<div class="msg warn">Tem alterações por gravar em ${esc(listaE(L))}. «Gravar inscritos» grava todas.</div>`:''; };
 async function saveNasc(list){
   try{ const r=JSON.parse(await gasCall('gravarNascimentos',CAP.code||'',list));
     if(r.ok){ const no=r.recusados||[]; NASC.m=NASC.m||{}; list.forEach(x=>{ if(no.includes(x.k)) return; if(x.d) NASC.m[x.k]=x.d; else delete NASC.m[x.k]; });
@@ -1156,7 +1166,7 @@ async function pedGravar(id){ V.msg=['warn','A gravar…']; render();
     else if(r.code==='ocupado'){ delete JURI.mine[id]; const p=JURI.full.pedidos.find(x=>x.id===id); if(p) p.bloq={user:'?',nome:r.nome,desde:r.desde}; V.msg=['err',`Não gravado: ${r.nome} está a editar este pedido desde ${r.desde}. O seu texto ficou no rascunho.`]; }
     else V.msg=['err',r.code==='denied'?'Sem permissão para tratar este pedido (audiências: PCP/MCP da etapa; revisões: comissão de regatas e clube organizador; AFWP em tudo).':'Não foi possível gravar ('+r.code+').']; }
   catch(e){ V.msg=['err','Não foi possível gravar: '+String(e&&e.message||e)]; } render(); }
-async function recarregarEstado(){ try{ const t=await pedirAPI('publico',true); const N=JSON.parse(t), H=S.history; Object.keys(S).forEach(k=>delete S[k]); BASE_TXT=JSON.stringify(N); Object.assign(S,N); if(H&&!N.history) S.history=H; OUTRA=partirMod(S); }catch(e){} }
+async function recarregarEstado(){ try{ const t=await pedirAPI('publico',true); let N=JSON.parse(t); const H=S.history, rem=JSON.stringify(N); if(Object.keys(PEND).length){ const meu=juntarMod(JSON.parse(JSON.stringify(S))), np=nascPend().map(e=>[e.id,e._nasc]); delete meu.history; N=merge3(JSON.parse(BASE_TXT||'{}'),meu,N); N.rev=JSON.parse(rem).rev; Object.values(N.entries||{}).forEach(L=>L.forEach(e=>{ const x=np.find(p=>p[0]===e.id); if(x) e._nasc=x[1]; })); } Object.keys(S).forEach(k=>delete S[k]); BASE_TXT=rem; Object.assign(S,N); if(H&&!N.history) S.history=H; OUTRA=partirMod(S); }catch(e){} }
 /* ---------- Júri: bloqueio de edição, decisão em PDF, conflitos de interesse ---------- */
 // Bloqueio: «Editar» pede o pedido ao servidor (10 min, renovado enquanto a página está aberta); os outros juízes veem quem está a editar.
 async function pedBloq(id,acao){ try{ const r=JSON.parse(await gasCall('bloqueioPed',CAP.code||'',id,acao));
@@ -2554,14 +2564,14 @@ function catCell(c,e,ed,ry,nasc){ const by=birthYear(nasc), auto=by>1900, k0=aut
   return `<div class="catsel" style="grid-template-columns:repeat(${Math.max(1,Math.ceil(ks.length/2))},max-content)">${ks.map(k=>auto&&AGE_CATS[k]?`<label class="auto${k===k0?' sim':''}" title="Calculado pela data de nascimento"><input type="checkbox" data-catauto="${k}" tabindex="-1" aria-disabled="true" ${k===k0?'checked':''}>${k}</label>`:`<label><input type="checkbox" data-ent="${e.id}" data-f="cat" data-cat="${k}" ${(e.cats||[]).includes(k)?'checked':''} ${ed?'':'disabled'}>${k}</label>`).join('')}</div>`; }
 document.addEventListener('input',ev=>{ const t=ev.target; if(!t||!t.dataset||!t.dataset.ent||t.dataset.f!=='nasc') return; const c=cls(V.cls), e=(S.entries[V.cls]||[]).find(x=>x.id===t.dataset.ent), cx=t.closest('tr')&&t.closest('tr').querySelector('.catsel'); if(!c||!e||!cx) return;
   cx.querySelectorAll('[data-f="cat"]:not([disabled])').forEach(i=>{ e.cats=(e.cats||[]).filter(k=>k!==i.dataset.cat); if(i.checked) e.cats.push(i.dataset.cat); });
-  cx.outerHTML=catCell(c,e,true,refYear(),t.value||(t.dataset.orig?'':e.birth)); });
+  cx.outerHTML=catCell(c,e,true,refYear(),t.value||(t.dataset.orig?'':e.id in ANO0?ANO0[e.id]:e.birth)); });
 document.addEventListener('click',ev=>{ if(ev.target&&ev.target.dataset&&ev.target.dataset.catauto) ev.preventDefault(); });
 function secInscritos(){
   if(CRU) return CRU.emPreparacao;
   if(!cls(V.cls)) usaCls(clsCampeonato());
   const c=cls(V.cls), ents=S.entries[V.cls].slice().sort(bySailClub), ry=refYear();
   const proprias=S.stages.filter(st=>st.prova&&classesDe(st).some(k=>k.prova)).map(st=>`<p class="note" style="margin:8px 0 2px"><b>${esc(st.name)}</b> · lista própria</p>${clsTabs(V.cls,'data-cls',classesDe(st).filter(k=>k.prova))}`).join('');
-  return `${cardLicencas()}${clsTabs(V.cls)}${proprias}<p class="note">${ents.length} inscritos. ${isAdmin()?'Pode alterar todos.':'Pode alterar os atletas do seu clube.'} Com a data de nascimento preenchida, a categoria de idade é calculada sozinha em cada etapa, pelos anos que o atleta faz no ano da etapa (aqui mostrada para ${ry}). Sem data, marque-a à mão. FEM marca-se sempre à mão. A data de nascimento completa só se vê com sessão iniciada; na página pública aparece só o ano.</p>
+  return `${cardLicencas()}${clsTabs(V.cls)}${proprias}${pendTxt()}<p class="note">${ents.length} inscritos. ${isAdmin()?'Pode alterar todos.':'Pode alterar os atletas do seu clube.'} Com a data de nascimento preenchida, a categoria de idade é calculada sozinha em cada etapa, pelos anos que o atleta faz no ano da etapa (aqui mostrada para ${ry}). Sem data, marque-a à mão. FEM marca-se sempre à mão. A data de nascimento completa só se vê com sessão iniciada; na página pública aparece só o ano.</p>
    <div class="scroll tabinsc"><table><thead><tr><th>Vela</th><th class="stick">Atleta</th><th>Lic. desp.</th><th>Nascimento</th><th>Clube</th><th>Categorias</th><th></th></tr></thead><tbody>
    ${ents.map(e=>{ const ed=canEntry(e), fx=!!e.ant&&!isAdmin(); return `<tr><td>${ed&&!velaGelada()?`<input class="sail" data-ent="${e.id}" data-f="sail" value="${esc(e.sail)}">`:esc(e.sail)}</td>
      <td class="stick">${ed&&!fx?`<input data-ent="${e.id}" data-f="name" value="${esc(e.name)}" style="width:12.5em">`:esc(e.name)}${idadeAviso(V.cls,e)}</td>
@@ -3289,14 +3299,14 @@ function merge3(b,l,r){
     const out=(r||[]).filter(x=>!rem.has(String(x))); (l||[]).forEach(x=>{ if(!bs.has(String(x))&&!out.some(y=>String(y)===String(x))) out.push(x); }); return out; }
   return l; }
 const semPrivados=function(k,v){ return k==='_nasc'||k==='nasc'||(k==='history'&&this===S)?undefined:v; };
-async function saveGas(){
+async function saveGas(){ const pn=nascPend().map(e=>({k:nascKey(e),d:e._nasc}));
   { let fi=[]; try{ fi=idadeNovas(JSON.parse(BASE_TXT||'{}'),S); }catch(e){} if(fi.length){ V.msg=['err',idadeMsg(fi)]; render(); return false; } }
   V.msg=['warn','A gravar…']; render();
   try{
     for(let tent=0; tent<4; tent++){
       const txt=JSON.stringify(juntarMod(JSON.parse(JSON.stringify(S,semPrivados))));
       const r=JSON.parse(await gasCall('guardarEstado', txt, S.rev||0, CAP.code||'', MOD));
-      if(r.ok){ S.rev=r.rev; DIRTY=false; BASE_TXT=JSON.stringify(Object.assign(JSON.parse(txt),{rev:r.rev})); V.msg=['ok','Gravado. Já está visível na página pública.']; if(r.otw){ await recarregarEstado(); V.msg=['ok','Gravado. As penalizações na água foram aplicadas a esta classificação.']; } render(); agendarPdfs(); return true; }
+      if(r.ok){ S.rev=r.rev; DIRTY=false; PEND={}; nascPend().forEach(e=>{ delete e._nasc; }); BASE_TXT=JSON.stringify(Object.assign(JSON.parse(txt),{rev:r.rev})); V.msg=['ok','Gravado. Já está visível na página pública.']; if(r.otw){ await recarregarEstado(); V.msg=['ok','Gravado. As penalizações na água foram aplicadas a esta classificação.']; } render(); agendarPdfs(); if(pn.length) await saveNasc(pn); return true; }
       if(r.code==='busy'){ await new Promise(ok=>setTimeout(ok,1500+tent*1500)); continue; }
       if(r.code==='idade'){ V.msg=['err',idadeMsg(r.nomes||[])]; render(); return false; }
       if(r.code==='foil'){ V.msg=['err',foilMsg(r.nomes||[])]; render(); return false; }
@@ -3791,10 +3801,10 @@ document.addEventListener('click', async ev=>{
   if(a==='presall'||a==='presnone'){ document.querySelectorAll('[data-pres]').forEach(i=>{ if(!i.disabled) i.checked=a==='presall'; }); return; }
   if(a==='savepres'){ const st=stage(V.stage); S.present[st.id]=S.present[st.id]||{}; document.querySelectorAll('[data-pres]').forEach(i=>{ if(!i.disabled){ if(i.checked) S.present[st.id][i.dataset.pres]=true; else delete S.present[st.id][i.dataset.pres]; } });
     await save(`${st.name} · ${cls(V.cls).name}: presenças atualizadas`); return; }
-  if(a==='addent'){ readEntryInputs(); DIRTY=true; S.entries[V.cls].push({id:V.cls+'-n'+uid(),sail:'',name:'NOVO ATLETA',ld:'',club:isAdmin()?'':V.club,cats:[]}); render(); return; }
+  if(a==='addent'){ readEntryInputs(); DIRTY=true; PEND[V.cls]=1; S.entries[V.cls].push({id:V.cls+'-n'+uid(),sail:'',name:'NOVO ATLETA',ld:'',club:isAdmin()?'':V.club,cats:[]}); render(); return; }
   if(a==='delent'){ readEntryInputs(); const e=entryById(V.cls,t.dataset.id); const used=S.races.some(r=>r.results.some(x=>x.e===e.id));
     if(used){ V.msg=['err',`${e.name} já tem resultados e não pode ser retirado. Fale com a AFWP.`]; render(); return; }
-    askConfirm(`Retirar ${e.name} dos inscritos?`, async()=>{ S.entries[V.cls]=S.entries[V.cls].filter(x=>x!==e); await gravaInscritos(`${cls(V.cls).name}: inscrito retirado`); }); return; }
+    askConfirm(`Retirar ${e.name} dos inscritos?`, async()=>{ S.entries[V.cls]=S.entries[V.cls].filter(x=>x!==e); await save(`${cls(V.cls).name}: inscrito retirado`); }); return; }
   if(a==='trnova'){ V.trNova=true; TR.err=''; TR.feito=''; render(); return; }
   if(a==='trvoltar'){ V.trNova=false; TR.feito=''; TR.err=''; render(); return; }
   if(a==='trreg'){ const g=id=>(($(id)||{}).value||'').trim(), cl=[...document.querySelectorAll('[data-trc]:checked')].map(x=>x.value), clube=g('#trClube');
@@ -3851,7 +3861,7 @@ document.addEventListener('click', async ev=>{
   if(a==='careler'){ CA={tk:null,c:null,err:'',busy:false}; render(); return; }
   if(a==='cavsave'){ await caGravar(); return; }
   if(a==='cains'){ await caInscrever(t.dataset.k); return; }
-  if(a==='saveents'){ readEntryInputs(); await gravaInscritos(`${cls(V.cls).name}: inscritos atualizados`); return; }
+  if(a==='saveents'){ readEntryInputs(); await save(`${listaE([...new Set([V.cls,...Object.keys(PEND)])].map(c=>(cls(c)||{}).name).filter(Boolean))}: inscritos atualizados`); return; }
   if(a==='approve'){ const p=S.pending[t.dataset.id]; S.users=S.users||{}; S.users[t.dataset.id]={club:p.club}; delete S.pending[t.dataset.id]; await save(); return; }
   if(a==='reject'){ delete S.pending[t.dataset.id]; await save(); return; }
   if(a==='rmuser'){ delete S.users[t.dataset.id]; await save(); return; }
@@ -3892,11 +3902,7 @@ document.addEventListener('change', ev=>{
     else if(t.dataset.f==='pct'){ const v=parseFloat(t.value.replace(',','.')); l.pct=v>0&&v<=100?v:20; }
     stash({race:editorToRace(V.editor,true)}); render(); }
 });
-function readEntryInputs(){ document.querySelectorAll('[data-ent]').forEach(i=>{ const e=S.entries[V.cls].find(x=>x.id===i.dataset.ent); if(!e) return;
-  if(i.dataset.f==='cat'){ if(i.disabled) return; e.cats=(e.cats||[]).filter(k=>k!==i.dataset.cat); if(i.checked) e.cats.push(i.dataset.cat); }
-  else if(i.dataset.f==='birth'){ if(i.disabled) return; const y=birthYear(i.value); if(y&&y>1900) e.birth=y; else delete e.birth; }
-  else if(i.dataset.f==='nasc'){ if(i.disabled||i.value===(i.dataset.orig||'')) return; const d=i.value, y=birthYear(d); if(d&&y>1900) e.birth=y; else if(!d) delete e.birth; e._nasc=d; }
-  else if(!i.disabled){ e[i.dataset.f]=i.dataset.f==='name'?i.value.trim().toUpperCase():i.value.trim(); } }); }
+function readEntryInputs(){ document.querySelectorAll('[data-ent]').forEach(lerEnt); }
 /* Ao tirar uma linha do meio de um empate, a seguinte deixa de estar empatada com a que ficava antes */
 function soltaEmpate(E,l){ const i=E.lines.indexOf(l), s=E.lines[i+1]; if(i>=0&&s&&s.tie&&!l.tie) s.tie=false; }
 function renumber(clsId,stageId){ racesOf(clsId,stageId).forEach((r,i)=>r.n=i+1); }
@@ -4623,7 +4629,7 @@ try{ const sv=JSON.parse(sessionStorage.getItem(SK('ca_view'))||'null'); if(sv){
 /* Arranque com a cópia guardada no navegador (index.html): quando chegam os dados do servidor, troca-os e volta a desenhar.
    Se a pessoa estiver a escrever numa caixa, espera que saia dela para não perder o que escreveu. */
 if(window.DADOS_FRESCOS){ window.DADOS_FRESCOS.then(t=>{ const aplicar=()=>{ const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){ setTimeout(aplicar,1000); return; }
-    try{ const N=JSON.parse(t), H=S.history; Object.keys(S).forEach(k=>delete S[k]); BASE_TXT=JSON.stringify(N); Object.assign(S,N); if(H&&!N.history) S.history=H; OUTRA=partirMod(S); render(); }catch(e){} };
+    try{ let N=JSON.parse(t); const H=S.history, rem=JSON.stringify(N); if(Object.keys(PEND).length){ const meu=juntarMod(JSON.parse(JSON.stringify(S))), np=nascPend().map(e=>[e.id,e._nasc]); delete meu.history; N=merge3(JSON.parse(BASE_TXT||'{}'),meu,N); N.rev=JSON.parse(rem).rev; Object.values(N.entries||{}).forEach(L=>L.forEach(e=>{ const x=np.find(p=>p[0]===e.id); if(x) e._nasc=x[1]; })); } Object.keys(S).forEach(k=>delete S[k]); BASE_TXT=rem; Object.assign(S,N); if(H&&!N.history) S.history=H; OUTRA=partirMod(S); render(); }catch(e){} };
   aplicar(); }).catch(()=>{}); }
 /* App instalada (app-movel.js): voltar a desenhar quando o botão «Instalar» muda; ao voltar à app, sem sessão, ir buscar os dados. Nunca com a pessoa a escrever. */
 const appLivre=()=>{ const a=document.activeElement; return !(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
