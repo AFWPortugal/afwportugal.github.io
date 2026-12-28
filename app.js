@@ -518,7 +518,7 @@ async function licGravar(k){ if(DIRTY){ LIC.msg=['err','Grave primeiro as outras
   catch(e){ LIC.msg=['err','Sem resposta do servidor. Atualize a página e confirme se ficou gravado.']; }
   LIC.busy=false; render(); }
 const nascKey = e => String(e.ld||'').trim() || 'id:'+e.id;
-const nascOf = e => NASC.m ? (NASC.m[String(e.ld||'').trim()] || NASC.m['id:'+e.id] || '') : '';
+const nascOf = e => e&&'_nasc' in e ? e._nasc : NASC.m ? (NASC.m[String(e.ld||'').trim()] || NASC.m['id:'+e.id] || '') : '';
 const fmtData = d => /^\d{4}-\d{2}-\d{2}$/.test(d||'') ? d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4) : '';
 async function loadNasc(){ if(NASC.busy||!CAP.code||V.role==='chegadas') return; NASC.busy=true;
   try{ const r=JSON.parse(await gasCall('nascimentos',CAP.code)); NASC.m=r.ok?(r.nasc||{}):{}; }catch(e){ NASC.m={}; } finally{ NASC.busy=false; render(); } }
@@ -532,6 +532,8 @@ async function savePesos(st,clsId,m){ const nome=cls(clsId).name; V.msg=['warn',
     if(r.ok){ await recarregarEstado(); PESO.kg=null; V.msg=['ok',r.n?`Gravado. ${nome}: média de ${String(r.media).replace('.',',')} kg (${r.n} atleta${r.n>1?'s':''}).`:'Gravado. Ainda não há pesos nesta classe.']; }
     else V.msg=['err',r.code==='peso'?`Os pesos não foram gravados: confirme o de ${(r.nomes||[]).join(', ')} (entre 25 e 200 kg).`:'Os pesos não foram gravados ('+r.code+'). Tente outra vez.']; }
   catch(e){ V.msg=['err','Os pesos não foram gravados: '+String(e&&e.message||e)]; } render(); }
+async function gravaInscritos(txt){ const L=S.entries[V.cls].filter(e=>'_nasc' in e), ch=L.map(e=>({k:nascKey(e),d:e._nasc}));
+  const ok=await save(txt); if(ok){ L.forEach(e=>{ delete e._nasc; }); (S.entries[V.cls]||[]).forEach(e=>{ delete e._nasc; }); if(ch.length) await saveNasc(ch); } return ok; }
 async function saveNasc(list){
   try{ const r=JSON.parse(await gasCall('gravarNascimentos',CAP.code||'',list));
     if(r.ok){ const no=r.recusados||[]; NASC.m=NASC.m||{}; list.forEach(x=>{ if(no.includes(x.k)) return; if(x.d) NASC.m[x.k]=x.d; else delete NASC.m[x.k]; });
@@ -2547,6 +2549,13 @@ function secPresencas(){
    ${ents.map(e=>`<tr><td><input type="checkbox" data-pres="${e.id}" ${pres[e.id]?'checked':''} ${can(e)?'':'disabled'} aria-label="presente"></td><td class="stick">${esc(e.name)}</td><td>${esc(e.sail)}</td><td>${esc(e.club)}</td><td>${esc(entCats(V.cls,e,stageYear(st),st.id).join(' · '))}</td></tr>`).join('')}</tbody></table></div>
    <div class="row" style="margin-top:12px"><button class="pri" data-act="savepres">Gravar presenças</button></div>`;
 }
+/* Piscos das categorias. Com ano de nascimento, o escalão é calculado e o pisco não se muda à mão (sem data-f: também não é lido ao gravar) */
+function catCell(c,e,ed,ry,nasc){ const by=birthYear(nasc), auto=by>1900, k0=auto?catIdade(c.cats,ry-by):'', ks=c.cats.filter(k=>!PESO_CATS.includes(k));
+  return `<div class="catsel" style="grid-template-columns:repeat(${Math.max(1,Math.ceil(ks.length/2))},max-content)">${ks.map(k=>auto&&AGE_CATS[k]?`<label class="auto${k===k0?' sim':''}" title="Calculado pela data de nascimento"><input type="checkbox" data-catauto="${k}" tabindex="-1" aria-disabled="true" ${k===k0?'checked':''}>${k}</label>`:`<label><input type="checkbox" data-ent="${e.id}" data-f="cat" data-cat="${k}" ${(e.cats||[]).includes(k)?'checked':''} ${ed?'':'disabled'}>${k}</label>`).join('')}</div>`; }
+document.addEventListener('input',ev=>{ const t=ev.target; if(!t||!t.dataset||!t.dataset.ent||t.dataset.f!=='nasc') return; const c=cls(V.cls), e=(S.entries[V.cls]||[]).find(x=>x.id===t.dataset.ent), cx=t.closest('tr')&&t.closest('tr').querySelector('.catsel'); if(!c||!e||!cx) return;
+  cx.querySelectorAll('[data-f="cat"]:not([disabled])').forEach(i=>{ e.cats=(e.cats||[]).filter(k=>k!==i.dataset.cat); if(i.checked) e.cats.push(i.dataset.cat); });
+  cx.outerHTML=catCell(c,e,true,refYear(),t.value||(t.dataset.orig?'':e.birth)); });
+document.addEventListener('click',ev=>{ if(ev.target&&ev.target.dataset&&ev.target.dataset.catauto) ev.preventDefault(); });
 function secInscritos(){
   if(CRU) return CRU.emPreparacao;
   if(!cls(V.cls)) usaCls(clsCampeonato());
@@ -2559,7 +2568,7 @@ function secInscritos(){
      <td>${lxDe(e.ld)?esc(ldV(e.ld)):ed&&!(fx&&e.ld)?`<input class="small" data-ent="${e.id}" data-f="ld" value="${esc(e.ld)}">`:esc(e.ld)}</td>
      <td>${nascCell(e,ed&&!(fx&&nascOf(e)))}</td>
      <td>${isAdmin()||listaPropriaMinha()?`<select data-ent="${e.id}" data-f="club">${S.clubs.some(k=>k.code===e.club)?'':`<option value="${esc(e.club)}" selected>${esc(e.club||'—')}</option>`}${S.clubs.map(k=>`<option value="${k.code}" ${k.code===e.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select>`:esc(e.club)}</td>
-     <td>${(()=>{ const auto=!!birthYear(e.birth), now=entCats(V.cls,e,ry); const ks=c.cats.filter(k=>!PESO_CATS.includes(k)&&!(auto&&AGE_CATS[k])); return `<div class="catsel" style="grid-template-columns:repeat(${Math.max(1,Math.ceil(ks.length/2))},max-content)">`+ks.map(k=>`<label><input type="checkbox" data-ent="${e.id}" data-f="cat" data-cat="${k}" ${(e.cats||[]).includes(k)?'checked':''} ${ed?'':'disabled'}>${k}</label>`).join('')+`</div>${esc(now.filter(k=>auto&&AGE_CATS[k]).join(' · '))}`; })()}</td>
+     <td>${catCell(c,e,ed,ry,e.birth)}</td>
      <td>${ed?`<button class="sm ghost" data-act="delent" data-id="${e.id}">Retirar</button>`:''}</td></tr>`; }).join('')}
    </tbody></table></div>
    <div class="row" style="margin-top:12px"><button data-act="addent">+ Novo atleta</button><button class="pri" data-act="saveents">Gravar inscritos</button></div>`;
@@ -3782,10 +3791,10 @@ document.addEventListener('click', async ev=>{
   if(a==='presall'||a==='presnone'){ document.querySelectorAll('[data-pres]').forEach(i=>{ if(!i.disabled) i.checked=a==='presall'; }); return; }
   if(a==='savepres'){ const st=stage(V.stage); S.present[st.id]=S.present[st.id]||{}; document.querySelectorAll('[data-pres]').forEach(i=>{ if(!i.disabled){ if(i.checked) S.present[st.id][i.dataset.pres]=true; else delete S.present[st.id][i.dataset.pres]; } });
     await save(`${st.name} · ${cls(V.cls).name}: presenças atualizadas`); return; }
-  if(a==='addent'){ S.entries[V.cls].push({id:V.cls+'-n'+uid(),sail:'',name:'NOVO ATLETA',ld:'',club:isAdmin()?'':V.club,cats:[]}); render(); return; }
-  if(a==='delent'){ const e=entryById(V.cls,t.dataset.id); const used=S.races.some(r=>r.results.some(x=>x.e===e.id));
+  if(a==='addent'){ readEntryInputs(); DIRTY=true; S.entries[V.cls].push({id:V.cls+'-n'+uid(),sail:'',name:'NOVO ATLETA',ld:'',club:isAdmin()?'':V.club,cats:[]}); render(); return; }
+  if(a==='delent'){ readEntryInputs(); const e=entryById(V.cls,t.dataset.id); const used=S.races.some(r=>r.results.some(x=>x.e===e.id));
     if(used){ V.msg=['err',`${e.name} já tem resultados e não pode ser retirado. Fale com a AFWP.`]; render(); return; }
-    askConfirm(`Retirar ${e.name} dos inscritos?`, async()=>{ S.entries[V.cls]=S.entries[V.cls].filter(x=>x!==e); await save(`${cls(V.cls).name}: inscrito retirado`); }); return; }
+    askConfirm(`Retirar ${e.name} dos inscritos?`, async()=>{ S.entries[V.cls]=S.entries[V.cls].filter(x=>x!==e); await gravaInscritos(`${cls(V.cls).name}: inscrito retirado`); }); return; }
   if(a==='trnova'){ V.trNova=true; TR.err=''; TR.feito=''; render(); return; }
   if(a==='trvoltar'){ V.trNova=false; TR.feito=''; TR.err=''; render(); return; }
   if(a==='trreg'){ const g=id=>(($(id)||{}).value||'').trim(), cl=[...document.querySelectorAll('[data-trc]:checked')].map(x=>x.value), clube=g('#trClube');
@@ -3842,8 +3851,7 @@ document.addEventListener('click', async ev=>{
   if(a==='careler'){ CA={tk:null,c:null,err:'',busy:false}; render(); return; }
   if(a==='cavsave'){ await caGravar(); return; }
   if(a==='cains'){ await caInscrever(t.dataset.k); return; }
-  if(a==='saveents'){ readEntryInputs(); const ch=[]; S.entries[V.cls].forEach(e=>{ if('_nasc' in e){ ch.push({k:nascKey(e),d:e._nasc}); delete e._nasc; } });
-    const ok=await save(`${cls(V.cls).name}: inscritos atualizados`); if(ok&&ch.length) await saveNasc(ch); return; }
+  if(a==='saveents'){ readEntryInputs(); await gravaInscritos(`${cls(V.cls).name}: inscritos atualizados`); return; }
   if(a==='approve'){ const p=S.pending[t.dataset.id]; S.users=S.users||{}; S.users[t.dataset.id]={club:p.club}; delete S.pending[t.dataset.id]; await save(); return; }
   if(a==='reject'){ delete S.pending[t.dataset.id]; await save(); return; }
   if(a==='rmuser'){ delete S.users[t.dataset.id]; await save(); return; }
